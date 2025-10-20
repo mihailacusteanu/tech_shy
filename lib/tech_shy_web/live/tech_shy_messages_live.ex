@@ -30,7 +30,12 @@ defmodule TechShyWeb.TechShyMessagesLive do
 
           socket =
             socket
-            |> assign(device: device, messages: messages, current_index: current_index)
+            |> assign(
+              device: device,
+              messages: messages,
+              current_index: current_index,
+              active_tab: :messages
+            )
             |> update_current_message()
 
           {:ok, socket}
@@ -66,6 +71,12 @@ defmodule TechShyWeb.TechShyMessagesLive do
   end
 
   @impl true
+  def handle_event("switch_tab", %{"tab" => tab}, socket) do
+    active_tab = String.to_existing_atom(tab)
+    {:noreply, assign(socket, active_tab: active_tab)}
+  end
+
+  @impl true
   def handle_info(%{type: :new_message, message: message}, socket) do
     messages = socket.assigns.messages ++ [message]
     new_index = length(messages) - 1  # Move to the new message
@@ -86,23 +97,65 @@ defmodule TechShyWeb.TechShyMessagesLive do
       phx-hook="WakeLock"
       id="wake-lock-container"
     >
-      <!-- Header -->
-      <div class="bg-blue-600 text-white p-4 shadow-lg flex-shrink-0">
-        <div class="max-w-4xl mx-auto flex justify-between items-center">
-          <h1 class="text-2xl font-bold">Messages</h1>
-          <div class="text-lg">
-            <%= if @total_messages > 0 do %>
-              <%= @current_index + 1 %> of <%= @total_messages %>
-            <% else %>
-              No messages
-            <% end %>
-          </div>
+      <!-- Header with Tabs -->
+      <div class="bg-blue-600 text-white shadow-lg flex-shrink-0">
+        <!-- Tab Navigation -->
+        <div class="flex border-b border-blue-500">
+          <button
+            phx-click="switch_tab"
+            phx-value-tab="messages"
+            class={[
+              "flex-1 py-4 px-6 text-xl font-semibold transition-colors",
+              if(@active_tab == :messages,
+                do: "bg-blue-700 border-b-4 border-white",
+                else: "bg-blue-600 hover:bg-blue-700"
+              )
+            ]}
+          >
+            Messages
+          </button>
+          <button
+            phx-click="switch_tab"
+            phx-value-tab="video_call"
+            class={[
+              "flex-1 py-4 px-6 text-xl font-semibold transition-colors",
+              if(@active_tab == :video_call,
+                do: "bg-blue-700 border-b-4 border-white",
+                else: "bg-blue-600 hover:bg-blue-700"
+              )
+            ]}
+          >
+            Video Call
+          </button>
         </div>
+        <!-- Tab Content Info -->
+        <%= if @active_tab == :messages do %>
+          <div class="p-4">
+            <div class="max-w-4xl mx-auto flex justify-between items-center">
+              <h2 class="text-xl font-bold">Your Messages</h2>
+              <div class="text-lg">
+                <%= if @total_messages > 0 do %>
+                  <%= @current_index + 1 %> of <%= @total_messages %>
+                <% else %>
+                  No messages
+                <% end %>
+              </div>
+            </div>
+          </div>
+        <% else %>
+          <div class="p-4">
+            <div class="max-w-4xl mx-auto">
+              <h2 class="text-xl font-bold">Video Call</h2>
+            </div>
+          </div>
+        <% end %>
       </div>
 
-      <!-- Message Display Area -->
-      <div class="flex-1 flex items-center justify-center p-4 overflow-hidden">
-        <%= if @current_message do %>
+      <!-- Tab Content -->
+      <%= if @active_tab == :messages do %>
+        <!-- Message Display Area -->
+        <div class="flex-1 flex items-center justify-center p-4 overflow-hidden">
+          <%= if @current_message do %>
           <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-4xl w-full h-full max-h-full flex flex-col overflow-hidden">
             <%= if @current_message.type == :text do %>
               <div class="text-4xl text-gray-800 leading-relaxed text-center flex-1 flex items-center justify-center overflow-auto">
@@ -134,29 +187,58 @@ defmodule TechShyWeb.TechShyMessagesLive do
             <p class="text-2xl text-gray-600">No messages yet</p>
             <p class="text-xl text-gray-500 mt-4">Messages will appear here when they are sent</p>
           </div>
-        <% end %>
-      </div>
-
-      <!-- Navigation Controls -->
-      <div class="bg-white border-t border-gray-200 p-4 shadow-lg flex-shrink-0">
-        <div class="max-w-4xl mx-auto flex gap-4">
-          <button
-            phx-click="prev"
-            disabled={@current_index == 0 || @total_messages == 0}
-            class="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold py-6 px-6 rounded-xl text-2xl transition-colors shadow-lg"
-          >
-            ← Previous
-          </button>
-
-          <button
-            phx-click="next"
-            disabled={@current_index >= @total_messages - 1 || @total_messages == 0}
-            class="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold py-6 px-6 rounded-xl text-2xl transition-colors shadow-lg"
-          >
-            Next →
-          </button>
+          <% end %>
         </div>
-      </div>
+
+        <!-- Navigation Controls -->
+        <div class="bg-white border-t border-gray-200 p-4 shadow-lg flex-shrink-0">
+          <div class="max-w-4xl mx-auto flex gap-4">
+            <button
+              phx-click="prev"
+              disabled={@current_index == 0 || @total_messages == 0}
+              class="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold py-6 px-6 rounded-xl text-2xl transition-colors shadow-lg"
+            >
+              ← Previous
+            </button>
+
+            <button
+              phx-click="next"
+              disabled={@current_index >= @total_messages - 1 || @total_messages == 0}
+              class="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold py-6 px-6 rounded-xl text-2xl transition-colors shadow-lg"
+            >
+              Next →
+            </button>
+          </div>
+        </div>
+      <% else %>
+        <!-- Video Call Tab Content (Placeholder) -->
+        <div class="flex-1 flex items-center justify-center p-4 overflow-hidden">
+          <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-4xl w-full text-center">
+            <div class="text-gray-400 mb-8">
+              <svg
+                class="w-32 h-32 mx-auto mb-6"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
+                />
+              </svg>
+            </div>
+            <h3 class="text-4xl font-bold text-gray-700 mb-4">Video Call</h3>
+            <p class="text-2xl text-gray-600 mb-8">Video calling will be available soon!</p>
+            <div class="bg-blue-50 border-2 border-blue-200 rounded-xl p-6">
+              <p class="text-xl text-gray-700">
+                You'll be able to make video calls with your family members from this screen.
+              </p>
+            </div>
+          </div>
+        </div>
+      <% end %>
     </div>
     """
   end

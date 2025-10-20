@@ -214,8 +214,8 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
 - [x] Add drag-and-drop support for image uploads (implemented with phx-click dispatch)
 - [x] Fix message status updates (sent → delivered → displayed)
 - [x] Real-time status updates when message is viewed on device
-- [ ] Add tab navigation on /tech-shy/messages (Messages / Video Call tabs)
-- [ ] Create placeholder Video Call tab UI
+- [x] Add tab navigation on /tech-shy/messages (Messages / Video Call tabs)
+- [x] Create placeholder Video Call tab UI
 - [ ] **Text message pagination/scrolling for long messages**:
   - [ ] Enlarge message display area to almost touch screen edges (both portrait and landscape)
   - [ ] Implement text chunking for messages that don't fit on screen
