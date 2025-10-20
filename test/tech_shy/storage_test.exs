@@ -4,20 +4,26 @@ defmodule TechShy.StorageTest do
   alias TechShy.Storage
 
   @test_file_content "test image content"
-  @upload_dir "uploads"
+  @test_upload_dir "test_uploads"
 
   setup do
     # Create a temporary test file
     test_file = Path.join(System.tmp_dir!(), "test_image_#{System.unique_integer()}.jpg")
     File.write!(test_file, @test_file_content)
 
-    # Ensure upload directory exists and is clean
-    File.rm_rf!(@upload_dir)
-    File.mkdir_p!(@upload_dir)
+    # Ensure test upload directory exists and is clean
+    File.rm_rf!(@test_upload_dir)
+    File.mkdir_p!(@test_upload_dir)
+
+    # Override the upload directory configuration for tests
+    original_config = Application.get_env(:tech_shy, :storage, [])
+    Application.put_env(:tech_shy, :storage, Keyword.put(original_config, :upload_dir, @test_upload_dir))
 
     on_exit(fn ->
       File.rm(test_file)
-      File.rm_rf!(@upload_dir)
+      File.rm_rf!(@test_upload_dir)
+      # Restore original config
+      Application.put_env(:tech_shy, :storage, original_config)
     end)
 
     %{test_file: test_file}
@@ -38,9 +44,9 @@ defmodule TechShy.StorageTest do
     test "actually copies the file to upload directory", %{test_file: test_file} do
       {:ok, url} = Storage.put(test_file, filename: "actual-file.jpg")
 
-      # Verify file exists in upload directory
+      # Verify file exists in test upload directory
       filename = Path.basename(url)
-      uploaded_file = Path.join(@upload_dir, filename)
+      uploaded_file = Path.join(@test_upload_dir, filename)
       assert File.exists?(uploaded_file)
 
       # Verify content matches
@@ -60,7 +66,7 @@ defmodule TechShy.StorageTest do
       {:ok, url} = Storage.put(test_file, filename: "to-delete.jpg")
 
       filename = Path.basename(url)
-      uploaded_file = Path.join(@upload_dir, filename)
+      uploaded_file = Path.join(@test_upload_dir, filename)
       assert File.exists?(uploaded_file)
 
       assert :ok = Storage.delete(url)

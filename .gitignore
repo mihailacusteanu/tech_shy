@@ -35,6 +35,10 @@ tech_shy-*.tar
 npm-debug.log
 /assets/node_modules/
 
-# Ignore uploaded files directory
-/uploads/
+# Ignore uploaded files but keep the directory
+/uploads/*
+!/uploads/.gitkeep
+
+# Ignore test uploads directory
+/test_uploads/
 
