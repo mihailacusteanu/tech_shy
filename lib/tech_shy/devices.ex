@@ -126,9 +126,22 @@ defmodule TechShy.Devices do
   end
 
   defp do_pair_device(device, user, name) do
-    device
-    |> Device.pair_changeset(user, name)
-    |> Repo.update()
+    case device
+         |> Device.pair_changeset(user, name)
+         |> Repo.update() do
+      {:ok, paired_device} = result ->
+        # Broadcast pairing event so the device screen can redirect immediately
+        Phoenix.PubSub.broadcast(
+          TechShy.PubSub,
+          "device:#{device.id}",
+          %{type: :device_paired, device: paired_device}
+        )
+
+        result
+
+      error ->
+        error
+    end
   end
 
   @doc """

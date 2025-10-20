@@ -21,9 +21,9 @@ defmodule TechShyWeb.TechShyLive do
     if device.paired_at do
       {:ok, push_navigate(socket, to: ~p"/tech-shy/messages")}
     else
-      # Start polling to check for pairing
+      # Subscribe to device pairing events via PubSub
       if connected?(socket) do
-        schedule_pairing_check()
+        Phoenix.PubSub.subscribe(TechShy.PubSub, "device:#{device.id}")
       end
 
       {:ok, assign(socket, device: device, pairing_code: device.pairing_code)}
@@ -31,15 +31,15 @@ defmodule TechShyWeb.TechShyLive do
   end
 
   @impl true
-  def handle_info(:check_pairing, socket) do
-    device = Devices.get_by_uuid(socket.assigns.device.uuid)
+  def handle_info(%{type: :device_paired}, socket) do
+    # Device was paired, redirect to messages
+    {:noreply, push_navigate(socket, to: ~p"/tech-shy/messages")}
+  end
 
-    if device.paired_at do
-      {:noreply, push_navigate(socket, to: ~p"/tech-shy/messages")}
-    else
-      schedule_pairing_check()
-      {:noreply, socket}
-    end
+  @impl true
+  def handle_info(_msg, socket) do
+    # Ignore other messages
+    {:noreply, socket}
   end
 
   @impl true
@@ -90,9 +90,5 @@ defmodule TechShyWeb.TechShyLive do
       nil -> Ecto.UUID.generate()
       uuid -> uuid
     end
-  end
-
-  defp schedule_pairing_check do
-    Process.send_after(self(), :check_pairing, 3_000)  # Check every 3 seconds
   end
 end
