@@ -90,6 +90,19 @@ defmodule TechShyWeb.TechShyMessagesLive do
   end
 
   @impl true
+  def handle_info(%{type: :message_status_updated, message: _updated_message}, socket) do
+    # Ignore status updates on the tablet side - we already update the message
+    # when marking it as displayed in update_current_message/1
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_info(_msg, socket) do
+    # Ignore other PubSub messages
+    {:noreply, socket}
+  end
+
+  @impl true
   def render(assigns) do
     ~H"""
     <div
