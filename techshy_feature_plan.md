@@ -302,6 +302,43 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
 
 ---
 
+### **Phase 1.8 — Dashboard UI Reorganization for Video Call**
+- [x] **Feature: Tab-based navigation on Dashboard**
+  - **Goal**: Reorganize dashboard to separate messaging and video call functionality
+  - **Implementation**: Tab navigation pattern similar to tablet UI
+  - **Layout Changes**:
+    - Keep "Pair New Device" and "Your Devices" sections at top (always visible)
+    - Add tab navigation with two tabs: "Messages" and "Video Call"
+    - Messages tab contains:
+      - Send text message form
+      - Send image upload
+      - Message history display
+    - Video Call tab contains:
+      - Video call initiation interface (placeholder for Phase 3)
+      - Call controls and status (to be implemented)
+  - **Technical Details**:
+    - Add `active_dashboard_tab` state to DashboardLive (`:messages` | `:video_call`)
+    - Default to `:messages` tab on mount
+    - Create `switch_dashboard_tab` event handler
+    - Use conditional rendering based on active tab
+    - Tab indicator with red border (8px) for visibility
+    - Consistent styling with tablet tab navigation
+  - **Code Quality** (TDD, SOLID, Clean Code, DI):
+    - **Single Responsibility**: Tab state management separate from business logic
+    - **Dependency Injection**: Tab state passed via assigns
+    - **Clean Code**: Clear tab switching logic, descriptive variable names
+    - **Test Coverage**: Tests for tab switching functionality
+    - **No Duplication**: Reuse tab styling patterns from tablet UI
+  - **User Experience**:
+    - Clear visual separation between messaging and video call
+    - Easy tab switching with single click
+    - Maintains selected device context across tabs
+    - Intuitive navigation for family members
+  - **Testing**: All tests passing including new tab switching tests
+  - **Status**: ✅ Completed - Dashboard ready for video call implementation
+
+---
+
 ### **Phase 2 — UX Improvements**
 - [x] Polling replaced with PubSub subscription (device pairing)
 - [ ] Delivery status tracking (improved real-time updates)
@@ -313,6 +350,7 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
 
 ### **Phase 3 — Real-time Calls (WebRTC)**
 - [ ] Implement WebRTC signaling via Phoenix Channels
+- [x] Prepare dashboard UI with Video Call tab (Phase 1.8)
 - [ ] Add call initiation from dashboard
 - [ ] Simplify call acceptance for tablet users (big Accept/Reject buttons)
 - [ ] Basic camera & microphone handling
