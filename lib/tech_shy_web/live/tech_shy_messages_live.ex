@@ -152,6 +152,41 @@ defmodule TechShyWeb.TechShyMessagesLive do
   end
 
   @impl true
+  def handle_info(%{type: :message_deleted, message_id: message_id}, socket) do
+    # Remove deleted message from the list
+    messages = Enum.reject(socket.assigns.messages, fn msg -> msg.id == message_id end)
+
+    # Adjust current_index if needed
+    new_index =
+      cond do
+        length(messages) == 0 -> 0
+        socket.assigns.current_index >= length(messages) -> length(messages) - 1
+        true -> socket.assigns.current_index
+      end
+
+    socket =
+      socket
+      |> assign(messages: messages, current_index: new_index, current_chunk: 0)
+      |> update_current_message()
+
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_info(%{type: :message_restored, message: _message}, socket) do
+    # Reload all messages to get the restored message in the correct order
+    messages = TechShy.Messages.list_device_messages(socket.assigns.device)
+    new_index = max(0, length(messages) - 1)
+
+    socket =
+      socket
+      |> assign(messages: messages, current_index: new_index, current_chunk: 0)
+      |> update_current_message()
+
+    {:noreply, socket}
+  end
+
+  @impl true
   def handle_info(_msg, socket) do
     # Ignore other PubSub messages
     {:noreply, socket}

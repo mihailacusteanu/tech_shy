@@ -59,7 +59,7 @@ defmodule TechShy.Messages do
   end
 
   @doc """
-  Lists all messages for a device, ordered by insertion time (oldest first).
+  Lists all non-deleted messages for a device, ordered by insertion time (oldest first).
 
   ## Examples
 
@@ -70,12 +70,14 @@ defmodule TechShy.Messages do
   def list_device_messages(%Device{} = device) do
     Message
     |> where([m], m.device_id == ^device.id)
+    |> where([m], is_nil(m.deleted_at))
     |> order_by([m], asc: m.inserted_at)
     |> Repo.all()
   end
 
   @doc """
   Lists messages for a device with pagination (most recent first for admin view).
+  Includes both active and deleted messages.
 
   Returns a map with:
   - messages: List of messages
@@ -168,4 +170,49 @@ defmodule TechShy.Messages do
     |> where([m], m.device_id == ^device.id)
     |> Repo.aggregate(:count)
   end
+
+  @doc """
+  Soft deletes a message by setting deleted_at timestamp.
+  The message will no longer appear on the device but can be restored.
+
+  ## Examples
+
+      iex> delete_message(message)
+      {:ok, %Message{}}
+
+  """
+  def delete_message(%Message{} = message) do
+    message
+    |> Ecto.Changeset.change()
+    |> Ecto.Changeset.put_change(:deleted_at, DateTime.utc_now())
+    |> Repo.update()
+  end
+
+  @doc """
+  Restores a soft-deleted message by clearing the deleted_at timestamp.
+
+  ## Examples
+
+      iex> restore_message(message)
+      {:ok, %Message{}}
+
+  """
+  def restore_message(%Message{} = message) do
+    message
+    |> Ecto.Changeset.change()
+    |> Ecto.Changeset.put_change(:deleted_at, nil)
+    |> Repo.update()
+  end
+
+  @doc """
+  Checks if a message is deleted.
+
+  ## Examples
+
+      iex> deleted?(message)
+      true
+
+  """
+  def deleted?(%Message{deleted_at: nil}), do: false
+  def deleted?(%Message{deleted_at: _}), do: true
 end

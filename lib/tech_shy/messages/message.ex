@@ -17,6 +17,7 @@ defmodule TechShy.Messages.Message do
     field :type, Ecto.Enum, values: @type_values
     field :content, :string
     field :status, Ecto.Enum, values: @status_values, default: :sent
+    field :deleted_at, :utc_datetime
 
     belongs_to :user, User
     belongs_to :device, Device

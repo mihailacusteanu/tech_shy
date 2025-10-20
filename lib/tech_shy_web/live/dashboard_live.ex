@@ -159,6 +159,68 @@ defmodule TechShyWeb.DashboardLive do
   end
 
   @impl true
+  def handle_event("delete_message", %{"id" => message_id}, socket) do
+    message = Messages.get_message(message_id)
+
+    case Messages.delete_message(message) do
+      {:ok, deleted_message} ->
+        # Update the message in the list
+        updated_messages =
+          Enum.map(socket.assigns.messages, fn msg ->
+            if msg.id == deleted_message.id, do: deleted_message, else: msg
+          end)
+
+        # Broadcast to device to remove the message from view
+        Phoenix.PubSub.broadcast(
+          TechShy.PubSub,
+          "device:#{socket.assigns.selected_device.id}",
+          %{type: :message_deleted, message_id: deleted_message.id}
+        )
+
+        socket =
+          socket
+          |> assign(messages: updated_messages)
+          |> put_flash(:info, "Message deleted successfully")
+
+        {:noreply, socket}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "Failed to delete message")}
+    end
+  end
+
+  @impl true
+  def handle_event("restore_message", %{"id" => message_id}, socket) do
+    message = Messages.get_message(message_id)
+
+    case Messages.restore_message(message) do
+      {:ok, restored_message} ->
+        # Update the message in the list
+        updated_messages =
+          Enum.map(socket.assigns.messages, fn msg ->
+            if msg.id == restored_message.id, do: restored_message, else: msg
+          end)
+
+        # Broadcast to device to show the message again
+        Phoenix.PubSub.broadcast(
+          TechShy.PubSub,
+          "device:#{socket.assigns.selected_device.id}",
+          %{type: :message_restored, message: restored_message}
+        )
+
+        socket =
+          socket
+          |> assign(messages: updated_messages)
+          |> put_flash(:info, "Message restored successfully")
+
+        {:noreply, socket}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "Failed to restore message")}
+    end
+  end
+
+  @impl true
   def handle_info(%{type: :message_status_updated, message: updated_message}, socket) do
     # Update the message in the list if it's in the current page
     updated_messages =
@@ -464,17 +526,30 @@ defmodule TechShyWeb.DashboardLive do
 
             <div class="space-y-4">
               <%= for message <- @messages do %>
-                <div class="border border-gray-200 rounded-lg p-4 hover:bg-gray-50 transition-colors">
+                <div class={[
+                  "border rounded-lg p-4 transition-colors",
+                  if(message.deleted_at,
+                    do: "border-red-300 bg-red-50 opacity-60",
+                    else: "border-gray-200 hover:bg-gray-50"
+                  )
+                ]}>
                   <div class="flex justify-between items-start mb-2">
-                    <span class={[
-                      "px-3 py-1 rounded-full text-sm font-medium",
-                      if(message.type == :text,
-                        do: "bg-blue-100 text-blue-800",
-                        else: "bg-purple-100 text-purple-800"
-                      )
-                    ]}>
-                      <%= if message.type == :text, do: "Text", else: "Image" %>
-                    </span>
+                    <div class="flex items-center gap-2">
+                      <span class={[
+                        "px-3 py-1 rounded-full text-sm font-medium",
+                        if(message.type == :text,
+                          do: "bg-blue-100 text-blue-800",
+                          else: "bg-purple-100 text-purple-800"
+                        )
+                      ]}>
+                        <%= if message.type == :text, do: "Text", else: "Image" %>
+                      </span>
+                      <%= if message.deleted_at do %>
+                        <span class="px-2 py-1 rounded text-xs bg-red-100 text-red-700 font-medium">
+                          Deleted
+                        </span>
+                      <% end %>
+                    </div>
                     <div class="flex items-center gap-2">
                       <span class={[
                         "px-2 py-1 rounded text-xs",
@@ -503,6 +578,26 @@ defmodule TechShyWeb.DashboardLive do
                       />
                     </div>
                   <% end %>
+
+                  <div class="mt-3 pt-3 border-t border-gray-200 flex gap-2">
+                    <%= if message.deleted_at do %>
+                      <button
+                        phx-click="restore_message"
+                        phx-value-id={message.id}
+                        class="text-sm bg-green-600 hover:bg-green-700 text-white font-medium py-1 px-3 rounded transition-colors"
+                      >
+                        Restore
+                      </button>
+                    <% else %>
+                      <button
+                        phx-click="delete_message"
+                        phx-value-id={message.id}
+                        class="text-sm bg-red-600 hover:bg-red-700 text-white font-medium py-1 px-3 rounded transition-colors"
+                      >
+                        Delete
+                      </button>
+                    <% end %>
+                  </div>
                 </div>
               <% end %>
 
