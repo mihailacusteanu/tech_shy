@@ -212,8 +212,8 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
 - [x] Fix Settings link to work without re-authentication
 - [x] Implement "Keep Screen On" functionality using Wake Lock API
 - [x] Add drag-and-drop support for image uploads (implemented with phx-click dispatch)
-- [ ] Fix message status updates (sent → delivered → displayed)
-- [ ] Real-time status updates when message is viewed on device
+- [x] Fix message status updates (sent → delivered → displayed)
+- [x] Real-time status updates when message is viewed on device
 - [ ] Add tab navigation on /tech-shy/messages (Messages / Video Call tabs)
 - [ ] Create placeholder Video Call tab UI
 - [ ] **Text message pagination/scrolling for long messages**:

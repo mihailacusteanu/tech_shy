@@ -19,6 +19,13 @@ defmodule TechShyWeb.DashboardLive do
       devices = Devices.list_user_devices(user)
       selected_device = List.first(devices)
 
+      # Subscribe to all user devices for status updates
+      if connected?(socket) do
+        Enum.each(devices, fn device ->
+          Phoenix.PubSub.subscribe(TechShy.PubSub, "device:#{device.id}")
+        end)
+      end
+
       socket =
         socket
         |> assign(
@@ -57,6 +64,9 @@ defmodule TechShyWeb.DashboardLive do
       device ->
         case Devices.pair_device(device, socket.assigns.current_user, name) do
           {:ok, paired_device} ->
+            # Subscribe to the newly paired device
+            Phoenix.PubSub.subscribe(TechShy.PubSub, "device:#{paired_device.id}")
+
             # Broadcast pairing event
             Phoenix.PubSub.broadcast(
               TechShy.PubSub,
@@ -145,6 +155,23 @@ defmodule TechShyWeb.DashboardLive do
 
   @impl true
   def handle_event("validate_upload", _params, socket) do
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_info(%{type: :message_status_updated, message: updated_message}, socket) do
+    # Update the message in the list if it's in the current page
+    updated_messages =
+      Enum.map(socket.assigns.messages, fn msg ->
+        if msg.id == updated_message.id, do: updated_message, else: msg
+      end)
+
+    {:noreply, assign(socket, messages: updated_messages)}
+  end
+
+  @impl true
+  def handle_info(_msg, socket) do
+    # Ignore other PubSub messages (like :paired, :new_message from other devices)
     {:noreply, socket}
   end
 

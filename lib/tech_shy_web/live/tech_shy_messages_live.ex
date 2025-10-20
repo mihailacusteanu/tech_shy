@@ -162,20 +162,36 @@ defmodule TechShyWeb.TechShyMessagesLive do
   end
 
   defp update_current_message(socket) do
-    current_message =
+    {current_message, updated_messages} =
       if socket.assigns.current_index >= 0 and
            socket.assigns.current_index < length(socket.assigns.messages) do
         message = Enum.at(socket.assigns.messages, socket.assigns.current_index)
-        # Mark as displayed
-        Messages.mark_displayed(message)
-        message
+
+        # Mark as displayed and get updated message
+        {:ok, updated_message} = Messages.mark_displayed(message)
+
+        # Broadcast status update to dashboard
+        Phoenix.PubSub.broadcast(
+          TechShy.PubSub,
+          "device:#{socket.assigns.device.id}",
+          %{type: :message_status_updated, message: updated_message}
+        )
+
+        # Update the message in the list
+        updated_messages =
+          List.update_at(socket.assigns.messages, socket.assigns.current_index, fn _ ->
+            updated_message
+          end)
+
+        {updated_message, updated_messages}
       else
-        nil
+        {nil, socket.assigns.messages}
       end
 
     assign(socket,
       current_message: current_message,
-      total_messages: length(socket.assigns.messages)
+      messages: updated_messages,
+      total_messages: length(updated_messages)
     )
   end
 end
