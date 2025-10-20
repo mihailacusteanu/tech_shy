@@ -207,7 +207,7 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
 ---
 
 ### **Phase 1.5 — Bug Fixes & Immediate Improvements**
-- [ ] Show "Last Seen" timestamp in device list on /dashboard
+- [x] Show "Last Seen" timestamp in device list on /dashboard
 - [ ] Fix duplicate navigation bars on /dashboard (merge into single top bar)
 - [ ] Fix Settings link to work without re-authentication
 - [ ] Implement "Keep Screen On" functionality using Wake Lock API

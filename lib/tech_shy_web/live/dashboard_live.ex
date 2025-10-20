@@ -298,6 +298,11 @@ defmodule TechShyWeb.DashboardLive do
                     <div class="text-sm text-gray-600">
                       Paired <%= Calendar.strftime(device.paired_at, "%B %d, %Y") %>
                     </div>
+                    <%= if device.last_seen_at do %>
+                      <div class="text-xs text-gray-500 mt-1">
+                        Last seen <%= format_relative_time(device.last_seen_at) %>
+                      </div>
+                    <% end %>
                   </button>
                 <% end %>
               </div>
@@ -485,6 +490,31 @@ defmodule TechShyWeb.DashboardLive do
       assign(socket, messages: messages, has_more_messages: has_more)
     else
       assign(socket, messages: [], has_more_messages: false)
+    end
+  end
+
+  defp format_relative_time(datetime) do
+    now = DateTime.utc_now()
+    diff_seconds = DateTime.diff(now, datetime, :second)
+
+    cond do
+      diff_seconds < 60 ->
+        "just now"
+
+      diff_seconds < 3600 ->
+        minutes = div(diff_seconds, 60)
+        "#{minutes} #{if minutes == 1, do: "minute", else: "minutes"} ago"
+
+      diff_seconds < 86400 ->
+        hours = div(diff_seconds, 3600)
+        "#{hours} #{if hours == 1, do: "hour", else: "hours"} ago"
+
+      diff_seconds < 604_800 ->
+        days = div(diff_seconds, 86400)
+        "#{days} #{if days == 1, do: "day", else: "days"} ago"
+
+      true ->
+        Calendar.strftime(datetime, "%B %d, %Y at %I:%M %p")
     end
   end
 end
