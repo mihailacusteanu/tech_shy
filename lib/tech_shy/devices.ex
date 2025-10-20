@@ -1,0 +1,183 @@
+defmodule TechShy.Devices do
+  @moduledoc """
+  The Devices context.
+
+  Handles device management including registration, pairing, and tracking.
+  """
+
+  import Ecto.Query, warn: false
+  alias TechShy.Repo
+  alias TechShy.Devices.Device
+  alias TechShy.Accounts.User
+
+  @doc """
+  Generates a unique 6-digit pairing code.
+
+  The code is a string of exactly 6 digits and may start with 0.
+
+  ## Examples
+
+      iex> TechShy.Devices.generate_pairing_code()
+      "012345"
+
+  """
+  def generate_pairing_code do
+    # Generate a random 6-digit code
+    Enum.map(1..6, fn _ -> Enum.random(0..9) end)
+    |> Enum.join()
+  end
+
+  @doc """
+  Registers a new device or returns existing device by UUID.
+
+  When a device with the given UUID doesn't exist, creates a new device
+  with a unique pairing code. If the device already exists, returns it
+  unchanged (pairing code never regenerates).
+
+  ## Examples
+
+      iex> register_pending_device("some-uuid")
+      {:ok, %Device{}}
+
+  """
+  def register_pending_device(uuid) do
+    case Repo.get_by(Device, uuid: uuid) do
+      nil ->
+        create_device(uuid)
+
+      device ->
+        {:ok, device}
+    end
+  end
+
+  defp create_device(uuid) do
+    pairing_code = generate_pairing_code()
+
+    %Device{}
+    |> Device.create_changeset(%{
+      uuid: uuid,
+      pairing_code: pairing_code
+    })
+    |> Repo.insert()
+    |> case do
+      {:ok, device} ->
+        {:ok, device}
+
+      {:error, %Ecto.Changeset{errors: [pairing_code: {"has already been taken", _}]}} ->
+        # Rare case: pairing code collision, retry with new code
+        create_device(uuid)
+
+      {:error, changeset} ->
+        {:error, changeset}
+    end
+  end
+
+  @doc """
+  Finds a device by its pairing code.
+
+  Returns the device if found, nil otherwise.
+
+  ## Examples
+
+      iex> find_by_code("123456")
+      %Device{}
+
+      iex> find_by_code("000000")
+      nil
+
+  """
+  def find_by_code(code) when is_binary(code) do
+    Repo.get_by(Device, pairing_code: code)
+  end
+
+  @doc """
+  Pairs a device to a user.
+
+  Sets the user_id, paired_at timestamp, and optional device name.
+  If the device is already paired to a different user, returns an error.
+  Allows re-pairing to the same user (e.g., to update the name).
+
+  ## Examples
+
+      iex> pair_device(device, user, "Mom's Tablet")
+      {:ok, %Device{}}
+
+      iex> pair_device(already_paired_device, different_user, "Name")
+      {:error, :already_paired}
+
+  """
+  def pair_device(%Device{} = device, %User{} = user, name \\ nil) do
+    # Reload device to ensure we have the latest state
+    device = Repo.get!(Device, device.id)
+
+    cond do
+      device.user_id == nil ->
+        # Device not yet paired
+        do_pair_device(device, user, name)
+
+      device.user_id == user.id ->
+        # Same user, allow re-pairing (e.g., to update name)
+        do_pair_device(device, user, name)
+
+      true ->
+        # Different user
+        {:error, :already_paired}
+    end
+  end
+
+  defp do_pair_device(device, user, name) do
+    device
+    |> Device.pair_changeset(user, name)
+    |> Repo.update()
+  end
+
+  @doc """
+  Updates the last_seen_at timestamp for a device.
+
+  ## Examples
+
+      iex> update_last_seen(device)
+      {:ok, %Device{}}
+
+  """
+  def update_last_seen(%Device{} = device) do
+    device
+    |> Device.update_last_seen_changeset()
+    |> Repo.update()
+  end
+
+  @doc """
+  Lists all devices paired to a specific user.
+
+  ## Examples
+
+      iex> list_user_devices(user)
+      [%Device{}, ...]
+
+  """
+  def list_user_devices(%User{} = user) do
+    Device
+    |> where([d], d.user_id == ^user.id)
+    |> where([d], not is_nil(d.paired_at))
+    |> order_by([d], desc: d.paired_at)
+    |> Repo.all()
+  end
+
+  @doc """
+  Gets a single device by UUID.
+
+  Returns nil if the device does not exist.
+
+  ## Examples
+
+      iex> get_by_uuid("some-uuid")
+      %Device{}
+
+      iex> get_by_uuid("unknown-uuid")
+      nil
+
+  """
+  def get_by_uuid(uuid) when is_binary(uuid) do
+    Repo.get_by(Device, uuid: uuid)
+  end
+end

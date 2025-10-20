@@ -86,3 +86,16 @@ config :phoenix_live_view,
 
 # Disable swoosh api client as it is only required for production adapters.
 config :swoosh, :api_client, false
+
+# Configure mailer to log emails to console instead of sending them
+config :tech_shy, TechShy.Mailer, adapter: Swoosh.Adapters.Local
+
+# Storage configuration for development (local filesystem)
+config :tech_shy, :storage,
+  adapter: :local,
+  upload_dir: "uploads/"
+
+# Pairing and cookie configuration
+config :tech_shy, :device,
+  cookie_expiry_days: 365,
+  cookie_max_age: 60 * 60 * 24 * 365

@@ -192,14 +192,14 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
 ## 🪼 Development Phases
 
 ### **Phase 1 — MVP**
-- [ ] Phoenix project scaffolded  
-- [ ] User authentication (`mix phx.gen.auth Accounts User users`)  
-- [ ] Email confirmation disabled → confirmation link printed to console  
-- [ ] Device schema & registration logic  
-- [ ] TechShyLive pairing flow using **cookies** (no JS)  
-- [ ] DashboardLive device pairing form  
-- [ ] TechShyMessagesLive message display  
-- [ ] PubSub broadcast between dashboard ↔ tablet  
+- [x] Phoenix project scaffolded
+- [x] User authentication (`mix phx.gen.auth Accounts User users`)
+- [x] Email confirmation disabled → confirmation link printed to console
+- [x] Device schema & registration logic
+- [ ] TechShyLive pairing flow using **cookies** (no JS)
+- [ ] DashboardLive device pairing form
+- [ ] TechShyMessagesLive message display
+- [ ] PubSub broadcast between dashboard ↔ tablet
 - [ ] Basic UI with large, readable buttons and text  
 
 ---
