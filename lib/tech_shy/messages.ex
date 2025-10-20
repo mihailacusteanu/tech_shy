@@ -184,7 +184,7 @@ defmodule TechShy.Messages do
   def delete_message(%Message{} = message) do
     message
     |> Ecto.Changeset.change()
-    |> Ecto.Changeset.put_change(:deleted_at, DateTime.utc_now())
+    |> Ecto.Changeset.put_change(:deleted_at, DateTime.utc_now() |> DateTime.truncate(:second))
     |> Repo.update()
   end
 
