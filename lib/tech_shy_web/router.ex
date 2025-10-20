@@ -68,6 +68,12 @@ defmodule TechShyWeb.Router do
       on_mount: [{TechShyWeb.UserAuth, :require_authenticated}] do
       live "/users/settings", UserLive.Settings, :edit
       live "/users/settings/confirm-email/:token", UserLive.Settings, :confirm_email
+    end
+
+    # Admin dashboard with custom layout (no duplicate navigation)
+    live_session :admin_dashboard,
+      root_layout: {TechShyWeb.Layouts, :admin_root},
+      on_mount: [{TechShyWeb.UserAuth, :require_authenticated}] do
       live "/dashboard", DashboardLive, :index
     end
 

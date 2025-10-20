@@ -208,8 +208,8 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
 
 ### **Phase 1.5 — Bug Fixes & Immediate Improvements**
 - [x] Show "Last Seen" timestamp in device list on /dashboard
-- [ ] Fix duplicate navigation bars on /dashboard (merge into single top bar)
-- [ ] Fix Settings link to work without re-authentication
+- [x] Fix duplicate navigation bars on /dashboard (merge into single top bar)
+- [x] Fix Settings link to work without re-authentication
 - [ ] Implement "Keep Screen On" functionality using Wake Lock API
 - [x] Add drag-and-drop support for image uploads (implemented with phx-click dispatch)
 - [ ] Fix message status updates (sent → delivered → displayed)

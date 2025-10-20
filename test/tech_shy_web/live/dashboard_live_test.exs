@@ -19,6 +19,19 @@ defmodule TechShyWeb.DashboardLiveTest do
       assert html =~ "Pair New Device"
     end
 
+    test "displays single navigation bar with Settings link", %{conn: conn} do
+      {:ok, _lv, html} = live(conn, ~p"/dashboard")
+
+      # Should have Settings link in the header
+      assert html =~ "Settings"
+      assert html =~ "Log Out"
+
+      # Should NOT have duplicate menu from root layout
+      # The root layout has "Register" and "Log in" for unauthenticated users
+      # or Settings/Logout in a simple menu - we should NOT see that duplicate menu
+      refute html =~ ~r/menu menu-horizontal/
+    end
+
     test "displays last seen timestamp for paired devices", %{conn: conn, user: user} do
       # Create and pair a device
       uuid = Ecto.UUID.generate()

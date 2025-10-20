@@ -209,6 +209,12 @@ defmodule TechShyWeb.DashboardLive do
           <div class="flex items-center gap-4">
             <span class="text-lg"><%= @current_user.email %></span>
             <.link
+              navigate={~p"/users/settings"}
+              class="bg-blue-700 hover:bg-blue-800 px-4 py-2 rounded-lg transition-colors"
+            >
+              Settings
+            </.link>
+            <.link
               href={~p"/users/log-out"}
               method="delete"
               class="bg-blue-700 hover:bg-blue-800 px-4 py-2 rounded-lg transition-colors"
