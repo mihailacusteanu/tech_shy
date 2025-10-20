@@ -35,3 +35,6 @@ tech_shy-*.tar
 npm-debug.log
 /assets/node_modules/
 
+# Ignore uploaded files directory
+/uploads/
+
