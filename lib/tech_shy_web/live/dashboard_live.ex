@@ -7,7 +7,13 @@ defmodule TechShyWeb.DashboardLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    user = socket.assigns.current_user
+    # Get user from current_scope (the auth system uses scopes)
+    user =
+      case socket.assigns do
+        %{current_scope: %{user: u}} -> u
+        %{current_user: u} -> u
+        _ -> nil
+      end
 
     if user do
       devices = Devices.list_user_devices(user)
@@ -16,6 +22,7 @@ defmodule TechShyWeb.DashboardLive do
       socket =
         socket
         |> assign(
+          current_user: user,
           devices: devices,
           selected_device: selected_device,
           pairing_code: "",
