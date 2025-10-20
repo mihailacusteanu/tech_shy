@@ -141,9 +141,22 @@ defmodule TechShy.Devices do
 
   """
   def update_last_seen(%Device{} = device) do
-    device
-    |> Device.update_last_seen_changeset()
-    |> Repo.update()
+    case device
+         |> Device.update_last_seen_changeset()
+         |> Repo.update() do
+      {:ok, updated_device} = result ->
+        # Broadcast last seen update
+        Phoenix.PubSub.broadcast(
+          TechShy.PubSub,
+          "device:#{device.id}",
+          %{type: :device_last_seen_updated, device: updated_device}
+        )
+
+        result
+
+      error ->
+        error
+    end
   end
 
   @doc """

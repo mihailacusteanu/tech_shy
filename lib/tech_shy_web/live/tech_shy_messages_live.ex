@@ -50,6 +50,9 @@ defmodule TechShyWeb.TechShyMessagesLive do
   def handle_event("next", _params, socket) do
     new_index = min(socket.assigns.current_index + 1, length(socket.assigns.messages) - 1)
 
+    # Update last seen
+    Devices.update_last_seen(socket.assigns.device)
+
     socket =
       socket
       |> assign(current_index: new_index)
@@ -61,6 +64,9 @@ defmodule TechShyWeb.TechShyMessagesLive do
   @impl true
   def handle_event("prev", _params, socket) do
     new_index = max(socket.assigns.current_index - 1, 0)
+
+    # Update last seen
+    Devices.update_last_seen(socket.assigns.device)
 
     socket =
       socket

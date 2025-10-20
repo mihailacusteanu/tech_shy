@@ -170,6 +170,25 @@ defmodule TechShyWeb.DashboardLive do
   end
 
   @impl true
+  def handle_info(%{type: :device_last_seen_updated, device: updated_device}, socket) do
+    # Update the device in the list
+    updated_devices =
+      Enum.map(socket.assigns.devices, fn dev ->
+        if dev.id == updated_device.id, do: updated_device, else: dev
+      end)
+
+    # Also update selected_device if it's the one that was updated
+    selected_device =
+      if socket.assigns.selected_device && socket.assigns.selected_device.id == updated_device.id do
+        updated_device
+      else
+        socket.assigns.selected_device
+      end
+
+    {:noreply, assign(socket, devices: updated_devices, selected_device: selected_device)}
+  end
+
+  @impl true
   def handle_info(_msg, socket) do
     # Ignore other PubSub messages (like :paired, :new_message from other devices)
     {:noreply, socket}

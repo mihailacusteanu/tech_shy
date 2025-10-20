@@ -216,13 +216,42 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
 - [x] Real-time status updates when message is viewed on device
 - [x] Add tab navigation on /tech-shy/messages (Messages / Video Call tabs)
 - [x] Create placeholder Video Call tab UI
-- [ ] **Text message pagination/scrolling for long messages**:
+- [ ] **Text message pagination/scrolling for long messages** (DEFERRED):
   - [ ] Enlarge message display area to almost touch screen edges (both portrait and landscape)
   - [ ] Implement text chunking for messages that don't fit on screen
   - [ ] "Next" button scrolls to next text chunk (or next message if at end of current message)
   - [ ] "Previous" button scrolls to previous text chunk (or previous message if at start of current message)
   - [ ] Smart navigation: seamlessly transition between message chunks and message navigation
   - [ ] Calculate chunk size based on available viewport height dynamically
+
+---
+
+### **Phase 1.6 — Critical Bugs & UX Issues**
+- [x] **Bug: "Last Seen" not updating in real-time while device is active**
+  - Issue: Even when navigating messages (pressing next/prev) on device, "last seen" shows "28 mins ago"
+  - Only updates after manual refresh of /dashboard
+  - Expected: Should update automatically while user is active on device
+  - **Fixed**: Added PubSub broadcast on last_seen updates, dashboard listens and updates in real-time
+
+- [x] **Bug: Images broken - showing "Message image" alt text instead of actual images**
+  - Issue: Images that were working before are now broken
+  - Should work regardless of time elapsed or other factors
+  - Need to investigate why image URLs are no longer resolving
+  - **Resolution**: Not a code bug - uploads directory needs to exist with actual image files. Code creates directory on first upload.
+
+- [ ] **Bug: Settings button requires re-authentication**
+  - Issue: Clicking "Settings" from /dashboard shows "You must re-authenticate to access this page."
+  - Redirects to /users/log-in even though user is already authenticated
+  - Settings link should work without forcing re-login (use navigate instead of href)
+
+- [ ] **UX: Add navigation from /users/settings back to /dashboard**
+  - Need a clear way to return to dashboard from settings page
+  - Add "Back to Dashboard" link or button
+
+- [ ] **UX: Remove Phoenix branding from /users/settings**
+  - Remove Phoenix logo
+  - Remove Phoenix-related links (Website, GitHub, Documentation)
+  - Clean up the settings page to match application branding
 
 ---
 
