@@ -100,6 +100,125 @@ Hooks.WakeLock = {
   }
 }
 
+// Cache Image Hook - caches images locally in browser using Cache API
+Hooks.CacheImage = {
+  mounted() {
+    const imageUrl = this.el.dataset.url
+    const img = this.el
+
+    if (!imageUrl) return
+
+    // Check if Cache API is supported
+    if (!('caches' in window)) {
+      console.log('[CacheImage] Cache API not supported, using direct load')
+      // Fallback to normal image loading
+      img.src = imageUrl
+      return
+    }
+
+    const cacheName = 'tech-shy-images-v1'
+
+    caches.open(cacheName).then(cache => {
+      cache.match(imageUrl).then(response => {
+        if (response) {
+          // ✅ Found in cache - load instantly from cache (NO SERVER REQUEST)
+          console.log('[CacheImage] ✅ Loading from cache (NO server request):', imageUrl)
+          response.blob().then(blob => {
+            const objectUrl = URL.createObjectURL(blob)
+            img.src = objectUrl
+          })
+        } else {
+          // ⬇️ Not in cache - fetch from server and store in cache
+          console.log('[CacheImage] ⬇️ Fetching from server (not in cache):', imageUrl)
+          // Use fetch with cache mode to ensure we store the response
+          fetch(imageUrl, {
+            cache: 'force-cache'  // Use browser cache if available, otherwise fetch
+          })
+            .then(res => {
+              if (res.ok) {
+                // Store a clone in cache
+                cache.put(imageUrl, res.clone())
+                console.log('[CacheImage] 💾 Stored in cache:', imageUrl)
+
+                // Use the response for display
+                return res.blob()
+              } else {
+                throw new Error('Failed to fetch image')
+              }
+            })
+            .then(blob => {
+              const objectUrl = URL.createObjectURL(blob)
+              img.src = objectUrl
+            })
+            .catch(err => {
+              console.error('[CacheImage] ❌ Failed to load or cache image:', err)
+              // Fallback to direct URL
+              img.src = imageUrl
+            })
+        }
+      })
+    }).catch(err => {
+      console.error('[CacheImage] ❌ Cache API error:', err)
+      // Fallback to normal image loading
+      img.src = imageUrl
+    })
+
+    // Listen for cache deletion events from server
+    this.handleEvent("clear_image_cache", ({ url }) => {
+      if (!('caches' in window)) return
+
+      const cacheName = 'tech-shy-images-v1'
+      caches.open(cacheName).then(cache => {
+        cache.delete(url).then(deleted => {
+          if (deleted) {
+            console.log('[CacheImage] 🗑️ Deleted from cache:', url)
+          }
+        })
+      })
+    })
+  },
+
+  destroyed() {
+    // Clean up if needed
+    if (this.el.src && this.el.src.startsWith('blob:')) {
+      URL.revokeObjectURL(this.el.src)
+    }
+  }
+}
+
+// Global function to clear image from cache (can be called from LiveView)
+window.clearImageCache = function(imageUrl) {
+  if (!('caches' in window)) {
+    console.log('[CacheImage] Cache API not supported')
+    return Promise.resolve()
+  }
+
+  const cacheName = 'tech-shy-images-v1'
+  return caches.open(cacheName).then(cache => {
+    return cache.delete(imageUrl).then(deleted => {
+      if (deleted) {
+        console.log('[CacheImage] 🗑️ Deleted from cache:', imageUrl)
+      } else {
+        console.log('[CacheImage] ℹ️ Not found in cache (already cleared):', imageUrl)
+      }
+      return deleted
+    })
+  }).catch(err => {
+    console.error('[CacheImage] ❌ Error deleting from cache:', err)
+    return false
+  })
+}
+
+// Cache Manager Hook - listens for cache management events from server
+Hooks.CacheManager = {
+  mounted() {
+    // Listen for cache clear events
+    this.handleEvent("clear_image_cache", ({ url }) => {
+      window.clearImageCache(url)
+    })
+  }
+}
+
 // Drag and Drop Hook - enables file drag and drop on upload areas
 Hooks.DragDrop = {
   mounted() {

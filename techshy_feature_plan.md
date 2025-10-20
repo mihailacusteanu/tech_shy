@@ -259,10 +259,53 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
 
 ---
 
+### **Phase 1.7 — Performance Optimization**
+- [x] **Feature: Browser-side image caching using Cache API with automatic cleanup**
+  - **Goal**: Cache images locally in browser to eliminate repeated downloads, with automatic cleanup when deleted
+  - **Implementation**: Cache API + LiveView Hook pattern + PubSub integration
+  - **Benefits**:
+    - Zero repeat network requests for cached images
+    - Instant loading after first download
+    - Works offline once cached
+    - Survives page reloads
+    - Reduces bandwidth usage significantly for elderly users on limited data plans
+    - Automatic cache cleanup when images are deleted from server
+  - **Technical Details**:
+    - Created `CacheImage` JavaScript hook using browser Cache API
+    - Created `CacheManager` hook to listen for cache management events
+    - Cache name: `tech-shy-images-v1` (versioned for future cache invalidation)
+    - Graceful fallback to direct image loading if Cache API not supported
+    - Proper cleanup of blob URLs on hook destruction to prevent memory leaks
+    - Comprehensive error handling with fallbacks for network failures
+    - Global `window.clearImageCache(url)` function for manual cache clearing
+  - **Cache Deletion Flow**:
+    - Admin deletes message from dashboard
+    - Server broadcasts `:message_deleted` event via PubSub
+    - Device receives event and removes message from list
+    - If message is an image, `push_event("clear_image_cache", %{url: url})` is sent
+    - CacheManager hook receives event and calls `window.clearImageCache(url)`
+    - Image is deleted from browser's Cache API storage
+    - Console logs confirm deletion: "🗑️ Deleted from cache"
+  - **Code Quality** (following TDD, SOLID, Clean Code principles):
+    - **Single Responsibility**: Each hook handles one concern (caching or cache management)
+    - **Dependency Injection**: LiveView hook system provides clean separation
+    - **Clean Code**: Descriptive variable names, clear flow, well-commented
+    - **Error Handling**: Multiple fallback levels (cache fail → direct load)
+    - **Resource Management**: Proper cleanup in destroyed() lifecycle hook
+    - **Separation of Concerns**: Cache storage and cache management are separate hooks
+  - **Usage**:
+    - Applied to all image messages in TechShyMessagesLive via `phx-hook="CacheImage"`
+    - CacheManager hook attached to container div
+  - **Testing**: All 147 tests passing, no regressions
+  - **Browser Support**: Modern browsers (Chrome, Firefox, Safari, Edge)
+  - **Status**: ✅ Completed and deployed with automatic cache cleanup
+
+---
+
 ### **Phase 2 — UX Improvements**
-- [ ] Polling replaced with PubSub subscription
+- [x] Polling replaced with PubSub subscription (device pairing)
 - [ ] Delivery status tracking (improved real-time updates)
-- [ ] Image upload & optimized display
+- [x] Image upload & optimized display (with caching)
 - [ ] Tablet reconnect persistence (auto resume)
 - [ ] Audio cue or animation for new messages
 

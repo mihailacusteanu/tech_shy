@@ -153,6 +153,9 @@ defmodule TechShyWeb.TechShyMessagesLive do
 
   @impl true
   def handle_info(%{type: :message_deleted, message_id: message_id}, socket) do
+    # Find the deleted message to get its image URL for cache cleanup
+    deleted_message = Enum.find(socket.assigns.messages, fn msg -> msg.id == message_id end)
+
     # Remove deleted message from the list
     messages = Enum.reject(socket.assigns.messages, fn msg -> msg.id == message_id end)
 
@@ -168,6 +171,14 @@ defmodule TechShyWeb.TechShyMessagesLive do
       socket
       |> assign(messages: messages, current_index: new_index, current_chunk: 0)
       |> update_current_message()
+
+    # If deleted message was an image, clear it from browser cache
+    socket =
+      if deleted_message && deleted_message.type == :image do
+        push_event(socket, "clear_image_cache", %{url: deleted_message.content})
+      else
+        socket
+      end
 
     {:noreply, socket}
   end
@@ -201,6 +212,7 @@ defmodule TechShyWeb.TechShyMessagesLive do
       id="dynamic-chunking-container"
     >
       <div phx-hook="WakeLock" id="wake-lock-container" class="contents"></div>
+      <div phx-hook="CacheManager" id="cache-manager" class="contents"></div>
       <!-- Header with Tabs -->
       <div class="bg-blue-600 text-white shadow-lg flex-shrink-0">
         <!-- Tab Navigation -->
@@ -252,7 +264,9 @@ defmodule TechShyWeb.TechShyMessagesLive do
             <% else %>
               <div class="flex-1 flex items-center justify-center overflow-hidden">
                 <img
-                  src={@current_message.content}
+                  phx-hook="CacheImage"
+                  id={"cached-image-#{@current_message.id}"}
+                  data-url={@current_message.content}
                   alt="Message image"
                   class="max-w-full max-h-full object-contain rounded-lg shadow-lg"
                 />
