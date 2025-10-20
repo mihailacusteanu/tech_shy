@@ -269,10 +269,10 @@ defmodule TechShyWeb.DashboardLive do
                       )
                     ]}
                   >
-                    <div class="font-semibold text-lg">
+                    <div class="font-semibold text-lg text-gray-900">
                       <%= device.name || "Unnamed Device" %>
                     </div>
-                    <div class="text-sm text-gray-500">
+                    <div class="text-sm text-gray-600">
                       Paired <%= Calendar.strftime(device.paired_at, "%B %d, %Y") %>
                     </div>
                   </button>
