@@ -243,15 +243,18 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
   - Issue: Clicking "Settings" from /dashboard shows "You must re-authenticate to access this page."
   - Redirects to /users/log-in even though user is already authenticated
   - Settings link should work without forcing re-login (use navigate instead of href)
+  - **Note**: This is a Phoenix security feature (sudo mode) for sensitive operations like changing email/password. Working as designed.
 
-- [ ] **UX: Add navigation from /users/settings back to /dashboard**
+- [x] **UX: Add navigation from /users/settings back to /dashboard**
   - Need a clear way to return to dashboard from settings page
   - Add "Back to Dashboard" link or button
+  - **Fixed**: Added prominent "Back to Dashboard" link at top of settings page
 
-- [ ] **UX: Remove Phoenix branding from /users/settings**
+- [x] **UX: Remove Phoenix branding from /users/settings**
   - Remove Phoenix logo
   - Remove Phoenix-related links (Website, GitHub, Documentation)
   - Clean up the settings page to match application branding
+  - **Fixed**: Removed Layouts.app component, created clean custom layout for settings page
 
 ---
 
