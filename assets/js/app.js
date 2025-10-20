@@ -100,6 +100,54 @@ Hooks.WakeLock = {
   }
 }
 
+// Drag and Drop Hook - enables file drag and drop on upload areas
+Hooks.DragDrop = {
+  mounted() {
+    // Get the file input element
+    const fileInput = this.el.querySelector('input[type="file"]')
+
+    if (!fileInput) return
+
+    // Prevent default drag behaviors on the drop zone
+    ;['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+      this.el.addEventListener(eventName, (e) => {
+        e.preventDefault()
+        e.stopPropagation()
+      }, false)
+    })
+
+    // Add visual feedback for drag over
+    this.el.addEventListener('dragenter', () => {
+      this.el.classList.add('border-blue-500', 'bg-blue-50')
+    })
+
+    this.el.addEventListener('dragleave', (e) => {
+      // Only remove styling if we're leaving the drop zone entirely
+      if (e.target === this.el) {
+        this.el.classList.remove('border-blue-500', 'bg-blue-50')
+      }
+    })
+
+    this.el.addEventListener('drop', (e) => {
+      this.el.classList.remove('border-blue-500', 'bg-blue-50')
+
+      // Get the dropped files
+      const files = e.dataTransfer.files
+
+      if (files.length > 0) {
+        // Set the files to the input element
+        // Create a new DataTransfer to set files on the input
+        const dataTransfer = new DataTransfer()
+        Array.from(files).forEach(file => dataTransfer.items.add(file))
+        fileInput.files = dataTransfer.files
+
+        // Trigger change event so LiveView processes the upload
+        fileInput.dispatchEvent(new Event('change', { bubbles: true }))
+      }
+    })
+  }
+}
+
 // Dynamic Text Chunking Hook - calculates optimal chunk size based on display area
 Hooks.DynamicChunking = {
   mounted() {
