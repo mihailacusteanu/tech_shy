@@ -48,6 +48,58 @@ Hooks.SubmitOnCtrlEnter = {
   }
 }
 
+// Wake Lock Hook - keeps screen on for tablet devices
+Hooks.WakeLock = {
+  mounted() {
+    this.wakeLock = null
+
+    // Request wake lock
+    this.requestWakeLock = async () => {
+      try {
+        if ("wakeLock" in navigator) {
+          this.wakeLock = await navigator.wakeLock.request("screen")
+          console.log("Wake Lock is active")
+
+          // Listen for release event
+          this.wakeLock.addEventListener("release", () => {
+            console.log("Wake Lock was released")
+          })
+        } else {
+          console.warn("Wake Lock API not supported")
+        }
+      } catch (err) {
+        console.error(`${err.name}, ${err.message}`)
+      }
+    }
+
+    // Re-acquire wake lock when page becomes visible
+    this.handleVisibilityChange = () => {
+      if (this.wakeLock !== null && document.visibilityState === "visible") {
+        this.requestWakeLock()
+      }
+    }
+
+    // Initial wake lock request
+    this.requestWakeLock()
+
+    // Re-acquire on visibility change
+    document.addEventListener("visibilitychange", this.handleVisibilityChange)
+  },
+
+  destroyed() {
+    // Release wake lock when component is destroyed
+    if (this.wakeLock !== null) {
+      this.wakeLock.release()
+        .then(() => {
+          this.wakeLock = null
+          console.log("Wake Lock released on destroy")
+        })
+    }
+
+    document.removeEventListener("visibilitychange", this.handleVisibilityChange)
+  }
+}
+
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
