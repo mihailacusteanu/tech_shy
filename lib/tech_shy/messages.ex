@@ -75,6 +75,38 @@ defmodule TechShy.Messages do
   end
 
   @doc """
+  Lists messages for a device with pagination (most recent first for admin view).
+
+  Returns a map with:
+  - messages: List of messages
+  - has_more: Boolean indicating if there are more messages
+
+  ## Examples
+
+      iex> list_device_messages_paginated(device, page: 1, per_page: 10)
+      %{messages: [...], has_more: true}
+
+  """
+  def list_device_messages_paginated(%Device{} = device, opts \\ []) do
+    page = Keyword.get(opts, :page, 1)
+    per_page = Keyword.get(opts, :per_page, 10)
+    offset = (page - 1) * per_page
+
+    messages =
+      Message
+      |> where([m], m.device_id == ^device.id)
+      |> order_by([m], desc: m.inserted_at)
+      |> limit(^(per_page + 1))
+      |> offset(^offset)
+      |> Repo.all()
+
+    has_more = length(messages) > per_page
+    messages = Enum.take(messages, per_page)
+
+    %{messages: messages, has_more: has_more}
+  end
+
+  @doc """
   Marks a message as delivered.
 
   ## Examples

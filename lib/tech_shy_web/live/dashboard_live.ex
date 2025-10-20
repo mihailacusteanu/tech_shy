@@ -25,12 +25,17 @@ defmodule TechShyWeb.DashboardLive do
           current_user: user,
           devices: devices,
           selected_device: selected_device,
+          messages: [],
+          messages_page: 1,
+          messages_per_page: 10,
+          has_more_messages: false,
           pairing_code: "",
           device_name: "",
           message_text: "",
           pairing_error: nil,
           send_error: nil
         )
+        |> load_messages()
         |> allow_upload(:image,
           accept: ~w(.jpg .jpeg .png .gif .webp),
           max_entries: 1,
@@ -87,7 +92,23 @@ defmodule TechShyWeb.DashboardLive do
   def handle_event("select_device", %{"device-id" => device_id}, socket) do
     device_id = String.to_integer(device_id)
     selected_device = Enum.find(socket.assigns.devices, &(&1.id == device_id))
-    {:noreply, assign(socket, selected_device: selected_device)}
+
+    socket =
+      socket
+      |> assign(selected_device: selected_device, messages_page: 1)
+      |> load_messages()
+
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_event("load_more_messages", _params, socket) do
+    socket =
+      socket
+      |> assign(messages_page: socket.assigns.messages_page + 1)
+      |> load_messages()
+
+    {:noreply, socket}
   end
 
   @impl true
@@ -108,7 +129,8 @@ defmodule TechShyWeb.DashboardLive do
 
           socket =
             socket
-            |> assign(message_text: "", send_error: nil)
+            |> assign(message_text: "", send_error: nil, messages_page: 1)
+            |> load_messages()
             |> put_flash(:info, "Message sent!")
 
           {:noreply, socket}
@@ -155,7 +177,8 @@ defmodule TechShyWeb.DashboardLive do
 
               socket =
                 socket
-                |> assign(send_error: nil)
+                |> assign(send_error: nil, messages_page: 1)
+                |> load_messages()
                 |> put_flash(:info, "Image sent!")
 
               {:noreply, socket}
@@ -370,8 +393,96 @@ defmodule TechShyWeb.DashboardLive do
             </div>
           </div>
         <% end %>
+
+        <!-- Message History -->
+        <%= if @selected_device && @messages != [] do %>
+          <div class="mt-8 bg-white rounded-lg shadow-lg p-6">
+            <h2 class="text-2xl font-bold text-gray-800 mb-6">
+              Message History
+            </h2>
+
+            <div class="space-y-4">
+              <%= for message <- @messages do %>
+                <div class="border border-gray-200 rounded-lg p-4 hover:bg-gray-50 transition-colors">
+                  <div class="flex justify-between items-start mb-2">
+                    <span class={[
+                      "px-3 py-1 rounded-full text-sm font-medium",
+                      if(message.type == :text,
+                        do: "bg-blue-100 text-blue-800",
+                        else: "bg-purple-100 text-purple-800"
+                      )
+                    ]}>
+                      <%= if message.type == :text, do: "Text", else: "Image" %>
+                    </span>
+                    <div class="flex items-center gap-2">
+                      <span class={[
+                        "px-2 py-1 rounded text-xs",
+                        case message.status do
+                          :sent -> "bg-gray-100 text-gray-700"
+                          :delivered -> "bg-yellow-100 text-yellow-700"
+                          :displayed -> "bg-green-100 text-green-700"
+                        end
+                      ]}>
+                        <%= String.capitalize(to_string(message.status)) %>
+                      </span>
+                      <span class="text-sm text-gray-500">
+                        <%= Calendar.strftime(message.inserted_at, "%b %d, %I:%M %p") %>
+                      </span>
+                    </div>
+                  </div>
+
+                  <%= if message.type == :text do %>
+                    <p class="text-gray-900 mt-2"><%= message.content %></p>
+                  <% else %>
+                    <div class="mt-2">
+                      <img
+                        src={message.content}
+                        alt="Message image"
+                        class="max-w-xs rounded-lg border border-gray-200"
+                      />
+                    </div>
+                  <% end %>
+                </div>
+              <% end %>
+
+              <%= if @has_more_messages do %>
+                <div class="text-center pt-4">
+                  <button
+                    phx-click="load_more_messages"
+                    class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 px-6 rounded-lg transition-colors"
+                  >
+                    Load More Messages
+                  </button>
+                </div>
+              <% end %>
+            </div>
+          </div>
+        <% end %>
       </div>
     </div>
     """
+  end
+
+  defp load_messages(socket) do
+    if socket.assigns.selected_device do
+      %{messages: new_messages, has_more: has_more} =
+        Messages.list_device_messages_paginated(
+          socket.assigns.selected_device,
+          page: socket.assigns.messages_page,
+          per_page: socket.assigns.messages_per_page
+        )
+
+      # Append to existing messages for "load more" functionality
+      messages =
+        if socket.assigns.messages_page == 1 do
+          new_messages
+        else
+          socket.assigns.messages ++ new_messages
+        end
+
+      assign(socket, messages: messages, has_more_messages: has_more)
+    else
+      assign(socket, messages: [], has_more_messages: false)
+    end
   end
 end
