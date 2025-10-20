@@ -321,12 +321,12 @@ defmodule TechShyWeb.DashboardLive do
               <div>
                 <h3 class="text-lg font-semibold text-gray-700 mb-4">Send Image</h3>
                 <form phx-submit="send_image" phx-change="validate_upload" class="space-y-4">
-                  <div class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
-                    <.live_file_input upload={@uploads.image} class="hidden" id="image-upload" />
-                    <label
-                      for="image-upload"
-                      class="cursor-pointer flex flex-col items-center gap-2"
-                    >
+                  <div
+                    class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center cursor-pointer hover:border-blue-400 transition-colors"
+                    phx-click={JS.dispatch("click", to: "##{@uploads.image.ref}")}
+                  >
+                    <.live_file_input upload={@uploads.image} class="hidden" />
+                    <div class="flex flex-col items-center gap-2 pointer-events-none">
                       <svg
                         class="w-12 h-12 text-gray-400"
                         fill="none"
@@ -342,7 +342,7 @@ defmodule TechShyWeb.DashboardLive do
                       </svg>
                       <span class="text-gray-600">Click to select image</span>
                       <span class="text-sm text-gray-500">(JPG, PNG, GIF, WEBP - max 10MB)</span>
-                    </label>
+                    </div>
 
                     <%= for entry <- @uploads.image.entries do %>
                       <div class="mt-4">
