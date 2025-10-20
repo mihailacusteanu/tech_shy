@@ -206,28 +206,49 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
 
 ---
 
+### **Phase 1.5 — Bug Fixes & Immediate Improvements**
+- [ ] Show "Last Seen" timestamp in device list on /dashboard
+- [ ] Fix duplicate navigation bars on /dashboard (merge into single top bar)
+- [ ] Fix Settings link to work without re-authentication
+- [ ] Implement "Keep Screen On" functionality using Wake Lock API
+- [x] Add drag-and-drop support for image uploads (implemented with phx-click dispatch)
+- [ ] Fix message status updates (sent → delivered → displayed)
+- [ ] Real-time status updates when message is viewed on device
+- [ ] Add tab navigation on /tech-shy/messages (Messages / Video Call tabs)
+- [ ] Create placeholder Video Call tab UI
+- [ ] **Text message pagination/scrolling for long messages**:
+  - [ ] Enlarge message display area to almost touch screen edges (both portrait and landscape)
+  - [ ] Implement text chunking for messages that don't fit on screen
+  - [ ] "Next" button scrolls to next text chunk (or next message if at end of current message)
+  - [ ] "Previous" button scrolls to previous text chunk (or previous message if at start of current message)
+  - [ ] Smart navigation: seamlessly transition between message chunks and message navigation
+  - [ ] Calculate chunk size based on available viewport height dynamically
+
+---
+
 ### **Phase 2 — UX Improvements**
-- [ ] Polling replaced with PubSub subscription  
-- [ ] Delivery status tracking  
-- [ ] Image upload & optimized display  
-- [ ] Tablet reconnect persistence (auto resume)  
-- [ ] Audio cue or animation for new messages  
+- [ ] Polling replaced with PubSub subscription
+- [ ] Delivery status tracking (improved real-time updates)
+- [ ] Image upload & optimized display
+- [ ] Tablet reconnect persistence (auto resume)
+- [ ] Audio cue or animation for new messages
 
 ---
 
 ### **Phase 3 — Real-time Calls (WebRTC)**
-- [ ] Add “Call” tab in both dashboard and tablet views  
-- [ ] Implement signaling via Phoenix Channels  
-- [ ] Simplify call acceptance for tablet users  
-- [ ] Basic camera & microphone handling  
+- [ ] Implement WebRTC signaling via Phoenix Channels
+- [ ] Add call initiation from dashboard
+- [ ] Simplify call acceptance for tablet users (big Accept/Reject buttons)
+- [ ] Basic camera & microphone handling
+- [ ] Call status indicators and controls
 
 ---
 
 ### **Phase 4 — Device & Account Management**
-- [ ] Revoke / re-pair device functionality  
-- [ ] Multiple devices per user  
-- [ ] Message history per device  
-- [ ] Device activity tracking (`last_seen_at`)  
+- [ ] Revoke / re-pair device functionality
+- [ ] Multiple devices per user
+- [ ] Message history per device (completed - pagination added)
+- [ ] Device activity tracking (`last_seen_at` - partially complete)  
 
 ---
 
