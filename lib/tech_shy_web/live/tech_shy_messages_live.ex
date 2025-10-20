@@ -34,7 +34,9 @@ defmodule TechShyWeb.TechShyMessagesLive do
               device: device,
               messages: messages,
               current_index: current_index,
-              active_tab: :messages
+              current_chunk: 0,
+              active_tab: :messages,
+              chunk_size: 200  # Default until JavaScript calculates it
             )
             |> update_current_message()
 
@@ -48,32 +50,74 @@ defmodule TechShyWeb.TechShyMessagesLive do
 
   @impl true
   def handle_event("next", _params, socket) do
-    new_index = min(socket.assigns.current_index + 1, length(socket.assigns.messages) - 1)
-
     # Update last seen
     Devices.update_last_seen(socket.assigns.device)
 
-    socket =
-      socket
-      |> assign(current_index: new_index)
-      |> update_current_message()
+    # Check if we're viewing a text message with chunks
+    current_message = Enum.at(socket.assigns.messages, socket.assigns.current_index)
 
-    {:noreply, socket}
+    if current_message && current_message.type == :text do
+      chunks = chunk_text(current_message.content, socket.assigns.chunk_size)
+      total_chunks = length(chunks)
+
+      # If there are more chunks to show in the current message
+      if socket.assigns.current_chunk < total_chunks - 1 do
+        socket = assign(socket, current_chunk: socket.assigns.current_chunk + 1)
+        {:noreply, socket}
+      else
+        # Move to next message and reset chunk
+        new_index = min(socket.assigns.current_index + 1, length(socket.assigns.messages) - 1)
+
+        socket =
+          socket
+          |> assign(current_index: new_index, current_chunk: 0)
+          |> update_current_message()
+
+        {:noreply, socket}
+      end
+    else
+      # For images, just move to next message
+      new_index = min(socket.assigns.current_index + 1, length(socket.assigns.messages) - 1)
+
+      socket =
+        socket
+        |> assign(current_index: new_index, current_chunk: 0)
+        |> update_current_message()
+
+      {:noreply, socket}
+    end
   end
 
   @impl true
   def handle_event("prev", _params, socket) do
-    new_index = max(socket.assigns.current_index - 1, 0)
-
     # Update last seen
     Devices.update_last_seen(socket.assigns.device)
 
-    socket =
-      socket
-      |> assign(current_index: new_index)
-      |> update_current_message()
+    # Check if we're viewing a text message with chunks
+    if socket.assigns.current_chunk > 0 do
+      # Go to previous chunk in same message
+      socket = assign(socket, current_chunk: socket.assigns.current_chunk - 1)
+      {:noreply, socket}
+    else
+      # Move to previous message and go to its last chunk
+      new_index = max(socket.assigns.current_index - 1, 0)
 
-    {:noreply, socket}
+      # Get the previous message to determine its last chunk
+      prev_message = Enum.at(socket.assigns.messages, new_index)
+      last_chunk = if prev_message && prev_message.type == :text do
+        chunks = chunk_text(prev_message.content, socket.assigns.chunk_size)
+        length(chunks) - 1
+      else
+        0
+      end
+
+      socket =
+        socket
+        |> assign(current_index: new_index, current_chunk: last_chunk)
+        |> update_current_message()
+
+      {:noreply, socket}
+    end
   end
 
   @impl true
@@ -83,13 +127,18 @@ defmodule TechShyWeb.TechShyMessagesLive do
   end
 
   @impl true
+  def handle_event("update_chunk_size", %{"chunk_size" => chunk_size}, socket) do
+    {:noreply, assign(socket, chunk_size: chunk_size)}
+  end
+
+  @impl true
   def handle_info(%{type: :new_message, message: message}, socket) do
     messages = socket.assigns.messages ++ [message]
     new_index = length(messages) - 1  # Move to the new message
 
     socket =
       socket
-      |> assign(messages: messages, current_index: new_index)
+      |> assign(messages: messages, current_index: new_index, current_chunk: 0)
       |> update_current_message()
 
     {:noreply, socket}
@@ -113,9 +162,10 @@ defmodule TechShyWeb.TechShyMessagesLive do
     ~H"""
     <div
       class="fixed inset-0 flex flex-col bg-gradient-to-b from-gray-50 to-gray-100 overflow-hidden"
-      phx-hook="WakeLock"
-      id="wake-lock-container"
+      phx-hook="DynamicChunking"
+      id="dynamic-chunking-container"
     >
+      <div phx-hook="WakeLock" id="wake-lock-container" class="contents"></div>
       <!-- Header with Tabs -->
       <div class="bg-blue-600 text-white shadow-lg flex-shrink-0">
         <!-- Tab Navigation -->
@@ -155,13 +205,13 @@ defmodule TechShyWeb.TechShyMessagesLive do
       <!-- Tab Content -->
       <%= if @active_tab == :messages do %>
         <!-- Message Display Area -->
-        <div class="flex-1 flex items-center justify-center p-4 overflow-hidden">
+        <div class="flex-1 flex items-center justify-center p-2 overflow-hidden">
           <%= if @current_message do %>
-          <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-4xl w-full h-full max-h-full flex flex-col overflow-hidden">
+          <div class="bg-white rounded-2xl shadow-2xl p-6 w-full h-full max-h-full flex flex-col overflow-hidden">
             <%= if @current_message.type == :text do %>
-              <div class="text-4xl text-gray-800 leading-relaxed text-center flex-1 flex items-center justify-center overflow-auto">
-                <div class="p-4">
-                  <%= @current_message.content %>
+              <div class="text-display-area text-4xl text-gray-800 leading-relaxed text-center flex-1 flex items-center justify-center overflow-auto">
+                <div class="p-4 break-words w-full">
+                  <%= get_current_chunk(@current_message.content, @current_chunk, @chunk_size) %>
                 </div>
               </div>
             <% else %>
@@ -196,7 +246,7 @@ defmodule TechShyWeb.TechShyMessagesLive do
           <div class="max-w-4xl mx-auto flex gap-4">
             <button
               phx-click="prev"
-              disabled={@current_index == 0 || @total_messages == 0}
+              disabled={@total_messages == 0 || (@current_index == 0 && @current_chunk == 0)}
               class="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold py-6 px-6 rounded-xl text-2xl transition-colors shadow-lg"
             >
               ← Previous
@@ -204,7 +254,7 @@ defmodule TechShyWeb.TechShyMessagesLive do
 
             <button
               phx-click="next"
-              disabled={@current_index >= @total_messages - 1 || @total_messages == 0}
+              disabled={@total_messages == 0 || is_at_last_chunk(@current_message, @current_index, @current_chunk, @total_messages, @chunk_size)}
               class="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold py-6 px-6 rounded-xl text-2xl transition-colors shadow-lg"
             >
               Next →
@@ -276,5 +326,58 @@ defmodule TechShyWeb.TechShyMessagesLive do
       messages: updated_messages,
       total_messages: length(updated_messages)
     )
+  end
+
+  # Chunk text into smaller pieces that fit on screen
+  # The chunk size is dynamically calculated by JavaScript based on display dimensions
+  # Breaks at word boundaries to avoid cutting words in half
+  defp chunk_text(text, chunk_size) do
+    words = String.split(text, ~r/\s+/, include_captures: true)
+
+    words
+    |> Enum.reduce({[], ""}, fn word, {chunks, current_chunk} ->
+      potential_chunk = current_chunk <> word
+
+      if String.length(potential_chunk) <= chunk_size do
+        # Word fits in current chunk
+        {chunks, potential_chunk}
+      else
+        if current_chunk == "" do
+          # Single word is longer than chunk_size, have to break it
+          {chunks ++ [word], ""}
+        else
+          # Start new chunk with this word
+          {chunks ++ [String.trim_trailing(current_chunk)], word}
+        end
+      end
+    end)
+    |> then(fn {chunks, last_chunk} ->
+      if last_chunk != "", do: chunks ++ [String.trim_trailing(last_chunk)], else: chunks
+    end)
+    |> Enum.reject(&(&1 == ""))
+  end
+
+  # Get the current chunk of text to display
+  defp get_current_chunk(text, chunk_index, chunk_size) do
+    chunks = chunk_text(text, chunk_size)
+    Enum.at(chunks, chunk_index) || text
+  end
+
+  # Check if we're at the last chunk of the last message
+  defp is_at_last_chunk(current_message, current_index, current_chunk, total_messages, chunk_size) do
+    # At last message?
+    if current_index >= total_messages - 1 do
+      # If it's a text message, check if we're at the last chunk
+      if current_message && current_message.type == :text do
+        chunks = chunk_text(current_message.content, chunk_size)
+        current_chunk >= length(chunks) - 1
+      else
+        # Image message, we're at the end
+        true
+      end
+    else
+      # Not at last message
+      false
+    end
   end
 end

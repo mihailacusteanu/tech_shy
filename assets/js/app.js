@@ -100,6 +100,74 @@ Hooks.WakeLock = {
   }
 }
 
+// Dynamic Text Chunking Hook - calculates optimal chunk size based on display area
+Hooks.DynamicChunking = {
+  mounted() {
+    this.calculateChunkSize = () => {
+      // Find the text display area
+      const displayArea = this.el.querySelector('.text-display-area')
+      if (!displayArea) return
+
+      // Get the computed styles
+      const computedStyle = window.getComputedStyle(displayArea)
+      const fontSize = parseFloat(computedStyle.fontSize)
+      const lineHeight = parseFloat(computedStyle.lineHeight) || fontSize * 1.5
+
+      // Get available dimensions (accounting for padding)
+      const paddingTop = parseFloat(computedStyle.paddingTop) || 0
+      const paddingBottom = parseFloat(computedStyle.paddingBottom) || 0
+      const paddingLeft = parseFloat(computedStyle.paddingLeft) || 0
+      const paddingRight = parseFloat(computedStyle.paddingRight) || 0
+
+      const availableHeight = displayArea.clientHeight - paddingTop - paddingBottom
+      const availableWidth = displayArea.clientWidth - paddingLeft - paddingRight
+
+      // Calculate how many lines can fit
+      const linesPerScreen = Math.floor(availableHeight / lineHeight)
+
+      // Estimate characters per line (rough average, accounting for variable width)
+      // Using a conservative estimate: 0.6 * fontSize as average char width
+      const avgCharWidth = fontSize * 0.6
+      const charsPerLine = Math.floor(availableWidth / avgCharWidth)
+
+      // Total characters that can fit on screen
+      const chunkSize = Math.max(100, linesPerScreen * charsPerLine)
+
+      console.log('Calculated chunk size:', chunkSize, {
+        availableHeight,
+        availableWidth,
+        fontSize,
+        lineHeight,
+        linesPerScreen,
+        charsPerLine
+      })
+
+      // Push the chunk size to the LiveView
+      this.pushEvent("update_chunk_size", { chunk_size: chunkSize })
+    }
+
+    // Calculate initial chunk size
+    setTimeout(() => this.calculateChunkSize(), 100)
+
+    // Recalculate on window resize
+    this.handleResize = () => {
+      this.calculateChunkSize()
+    }
+    window.addEventListener('resize', this.handleResize)
+
+    // Recalculate on orientation change (for tablets)
+    this.handleOrientationChange = () => {
+      setTimeout(() => this.calculateChunkSize(), 200)
+    }
+    window.addEventListener('orientationchange', this.handleOrientationChange)
+  },
+
+  destroyed() {
+    window.removeEventListener('resize', this.handleResize)
+    window.removeEventListener('orientationchange', this.handleOrientationChange)
+  }
+}
+
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,

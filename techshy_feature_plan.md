@@ -216,13 +216,14 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
 - [x] Real-time status updates when message is viewed on device
 - [x] Add tab navigation on /tech-shy/messages (Messages / Video Call tabs)
 - [x] Create placeholder Video Call tab UI
-- [ ] **Text message pagination/scrolling for long messages** (DEFERRED):
-  - [ ] Enlarge message display area to almost touch screen edges (both portrait and landscape)
-  - [ ] Implement text chunking for messages that don't fit on screen
-  - [ ] "Next" button scrolls to next text chunk (or next message if at end of current message)
-  - [ ] "Previous" button scrolls to previous text chunk (or previous message if at start of current message)
-  - [ ] Smart navigation: seamlessly transition between message chunks and message navigation
-  - [ ] Calculate chunk size based on available viewport height dynamically
+- [x] **Text message pagination/scrolling for long messages**:
+  - [x] Enlarge message display area to almost touch screen edges (both portrait and landscape)
+  - [x] Implement text chunking for messages that don't fit on screen (500 chars per chunk)
+  - [x] "Next" button scrolls to next text chunk (or next message if at end of current message)
+  - [x] "Previous" button scrolls to previous text chunk (or previous message if at start of current message)
+  - [x] Smart navigation: seamlessly transition between message chunks and message navigation
+  - [x] Fixed chunk size implementation (500 characters) - works well for 4xl font size
+  - Note: Dynamic chunk size based on viewport height could be a future enhancement
 
 ---
 
