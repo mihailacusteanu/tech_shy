@@ -322,12 +322,14 @@ defmodule TechShyWeb.DashboardLive do
               <!-- Text Message -->
               <div>
                 <h3 class="text-lg font-semibold text-gray-700 mb-4">Send Text Message</h3>
-                <form phx-submit="send_text" class="space-y-4">
+                <form phx-submit="send_text" class="space-y-4" id="text-message-form">
                   <textarea
                     name="message"
                     value={@message_text}
-                    placeholder="Enter your message..."
+                    placeholder="Enter your message... (Ctrl+Enter to send)"
                     rows="5"
+                    phx-hook="SubmitOnCtrlEnter"
+                    id="message-textarea"
                     class="w-full px-4 py-3 text-gray-900 placeholder-gray-400 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-lg"
                     required
                   ></textarea>

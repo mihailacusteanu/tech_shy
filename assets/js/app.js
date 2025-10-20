@@ -25,11 +25,34 @@ import {LiveSocket} from "phoenix_live_view"
 import {hooks as colocatedHooks} from "phoenix-colocated/tech_shy"
 import topbar from "../vendor/topbar"
 
+// Custom hooks
+const Hooks = {}
+
+Hooks.SubmitOnCtrlEnter = {
+  mounted() {
+    this.handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault()
+        e.stopPropagation()
+        // Submit the form
+        const form = this.el.closest("form")
+        if (form) {
+          form.requestSubmit()
+        }
+      }
+    }
+    this.el.addEventListener("keydown", this.handleKeyDown)
+  },
+  destroyed() {
+    this.el.removeEventListener("keydown", this.handleKeyDown)
+  }
+}
+
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},
-  hooks: {...colocatedHooks},
+  hooks: {...colocatedHooks, ...Hooks},
 })
 
 // Show progress bar on live navigation and form submits
