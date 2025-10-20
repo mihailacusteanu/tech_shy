@@ -56,5 +56,87 @@ defmodule TechShyWeb.DashboardLiveTest do
       assert {:redirect, %{to: path}} = redirect
       assert path == ~p"/users/log-in"
     end
+
+    test "displays tab navigation when device is selected", %{conn: conn, user: user} do
+      # Create and pair a device
+      uuid = Ecto.UUID.generate()
+      {:ok, device} = Devices.register_pending_device(uuid)
+      {:ok, _paired_device} = Devices.pair_device(device, user, "Test Device")
+
+      # Load the dashboard
+      {:ok, lv, html} = live(conn, ~p"/dashboard")
+
+      # Should display tab navigation
+      assert html =~ "Messages"
+      assert html =~ "Video Call"
+
+      # Messages tab should be active by default
+      assert has_element?(lv, "button[phx-value-tab=\"messages\"].bg-blue-600")
+    end
+
+    test "switches between Messages and Video Call tabs", %{conn: conn, user: user} do
+      # Create and pair a device
+      uuid = Ecto.UUID.generate()
+      {:ok, device} = Devices.register_pending_device(uuid)
+      {:ok, _paired_device} = Devices.pair_device(device, user, "Test Device")
+
+      # Load the dashboard
+      {:ok, lv, _html} = live(conn, ~p"/dashboard")
+
+      # Initially on Messages tab - should show message form
+      assert has_element?(lv, "textarea[name=\"message\"]")
+      assert has_element?(lv, "button", "Send Text")
+      refute has_element?(lv, "h3", "Video Call")
+
+      # Switch to Video Call tab
+      lv
+      |> element("button[phx-value-tab=\"video_call\"]")
+      |> render_click()
+
+      # Should now show Video Call content
+      assert has_element?(lv, "h3", "Video Call")
+      assert has_element?(lv, "p", "Video calling will be available soon!")
+
+      # Should NOT show message form
+      refute has_element?(lv, "textarea[name=\"message\"]")
+      refute has_element?(lv, "button", "Send Text")
+
+      # Switch back to Messages tab
+      lv
+      |> element("button[phx-value-tab=\"messages\"]")
+      |> render_click()
+
+      # Should show message form again
+      assert has_element?(lv, "textarea[name=\"message\"]")
+      assert has_element?(lv, "button", "Send Text")
+      refute has_element?(lv, "h3", "Video Call")
+    end
+
+    test "does not display tabs when no device is selected", %{conn: conn} do
+      # Load the dashboard with no paired devices
+      {:ok, _lv, html} = live(conn, ~p"/dashboard")
+
+      # Should NOT display tab navigation
+      refute html =~ "phx-value-tab=\"messages\""
+      refute html =~ "phx-value-tab=\"video_call\""
+    end
+
+    test "Messages tab displays message history", %{conn: conn, user: user} do
+      # Create and pair a device
+      uuid = Ecto.UUID.generate()
+      {:ok, device} = Devices.register_pending_device(uuid)
+      {:ok, paired_device} = Devices.pair_device(device, user, "Test Device")
+
+      # Send a message
+      alias TechShy.Messages
+      {:ok, _message} = Messages.send_text(user, paired_device, "Test message")
+
+      # Load the dashboard
+      {:ok, lv, _html} = live(conn, ~p"/dashboard")
+
+      # Should be on Messages tab by default and show message history
+      assert has_element?(lv, "h2", "Message History")
+      assert has_element?(lv, "p", "Test message")
+    end
   end
 end

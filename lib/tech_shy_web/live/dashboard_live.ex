@@ -40,7 +40,8 @@ defmodule TechShyWeb.DashboardLive do
           device_name: "",
           message_text: "",
           pairing_error: nil,
-          send_error: nil
+          send_error: nil,
+          active_dashboard_tab: :messages
         )
         |> load_messages()
         |> allow_upload(:image,
@@ -190,6 +191,12 @@ defmodule TechShyWeb.DashboardLive do
   end
 
   @impl true
+  def handle_event("switch_dashboard_tab", %{"tab" => tab}, socket) do
+    active_tab = String.to_existing_atom(tab)
+    {:noreply, assign(socket, active_dashboard_tab: active_tab)}
+  end
+
+  @impl true
   def handle_event("restore_message", %{"id" => message_id}, socket) do
     message = Messages.get_message(message_id)
 
@@ -218,42 +225,6 @@ defmodule TechShyWeb.DashboardLive do
       {:error, _} ->
         {:noreply, put_flash(socket, :error, "Failed to restore message")}
     end
-  end
-
-  @impl true
-  def handle_info(%{type: :message_status_updated, message: updated_message}, socket) do
-    # Update the message in the list if it's in the current page
-    updated_messages =
-      Enum.map(socket.assigns.messages, fn msg ->
-        if msg.id == updated_message.id, do: updated_message, else: msg
-      end)
-
-    {:noreply, assign(socket, messages: updated_messages)}
-  end
-
-  @impl true
-  def handle_info(%{type: :device_last_seen_updated, device: updated_device}, socket) do
-    # Update the device in the list
-    updated_devices =
-      Enum.map(socket.assigns.devices, fn dev ->
-        if dev.id == updated_device.id, do: updated_device, else: dev
-      end)
-
-    # Also update selected_device if it's the one that was updated
-    selected_device =
-      if socket.assigns.selected_device && socket.assigns.selected_device.id == updated_device.id do
-        updated_device
-      else
-        socket.assigns.selected_device
-      end
-
-    {:noreply, assign(socket, devices: updated_devices, selected_device: selected_device)}
-  end
-
-  @impl true
-  def handle_info(_msg, socket) do
-    # Ignore other PubSub messages (like :paired, :new_message from other devices)
-    {:noreply, socket}
   end
 
   @impl true
@@ -304,6 +275,42 @@ defmodule TechShyWeb.DashboardLive do
     else
       {:noreply, assign(socket, send_error: "Please select a device first")}
     end
+  end
+
+  @impl true
+  def handle_info(%{type: :message_status_updated, message: updated_message}, socket) do
+    # Update the message in the list if it's in the current page
+    updated_messages =
+      Enum.map(socket.assigns.messages, fn msg ->
+        if msg.id == updated_message.id, do: updated_message, else: msg
+      end)
+
+    {:noreply, assign(socket, messages: updated_messages)}
+  end
+
+  @impl true
+  def handle_info(%{type: :device_last_seen_updated, device: updated_device}, socket) do
+    # Update the device in the list
+    updated_devices =
+      Enum.map(socket.assigns.devices, fn dev ->
+        if dev.id == updated_device.id, do: updated_device, else: dev
+      end)
+
+    # Also update selected_device if it's the one that was updated
+    selected_device =
+      if socket.assigns.selected_device && socket.assigns.selected_device.id == updated_device.id do
+        updated_device
+      else
+        socket.assigns.selected_device
+      end
+
+    {:noreply, assign(socket, devices: updated_devices, selected_device: selected_device)}
+  end
+
+  @impl true
+  def handle_info(_msg, socket) do
+    # Ignore other PubSub messages (like :paired, :new_message from other devices)
+    {:noreply, socket}
   end
 
   @impl true
@@ -424,191 +431,255 @@ defmodule TechShyWeb.DashboardLive do
           </div>
         </div>
 
-        <!-- Send Message Section -->
+        <!-- Tab Navigation (only show if device is selected) -->
         <%= if @selected_device do %>
-          <div class="mt-8 bg-white rounded-lg shadow-lg p-6">
-            <h2 class="text-2xl font-bold text-gray-800 mb-6">
-              Send Message to <%= @selected_device.name || "Unnamed Device" %>
-            </h2>
-
-            <%= if @send_error do %>
-              <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-4">
-                <%= @send_error %>
-              </div>
-            <% end %>
-
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <!-- Text Message -->
-              <div>
-                <h3 class="text-lg font-semibold text-gray-700 mb-4">Send Text Message</h3>
-                <form phx-submit="send_text" class="space-y-4" id="text-message-form">
-                  <textarea
-                    name="message"
-                    value={@message_text}
-                    placeholder="Enter your message... (Ctrl+Enter to send)"
-                    rows="5"
-                    phx-hook="SubmitOnCtrlEnter"
-                    id="message-textarea"
-                    class="w-full px-4 py-3 text-gray-900 placeholder-gray-400 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-lg"
-                    required
-                  ></textarea>
-                  <button
-                    type="submit"
-                    class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg transition-colors"
-                  >
-                    Send Text
-                  </button>
-                </form>
-              </div>
-
-              <!-- Image Upload -->
-              <div>
-                <h3 class="text-lg font-semibold text-gray-700 mb-4">Send Image</h3>
-                <form phx-submit="send_image" phx-change="validate_upload" class="space-y-4">
-                  <div
-                    phx-hook="DragDrop"
-                    id="image-drop-zone"
-                    class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center cursor-pointer hover:border-blue-400 transition-colors"
-                    phx-click={JS.dispatch("click", to: "##{@uploads.image.ref}")}
-                  >
-                    <.live_file_input upload={@uploads.image} class="hidden" />
-                    <div class="flex flex-col items-center gap-2 pointer-events-none">
-                      <svg
-                        class="w-12 h-12 text-gray-400"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-                        />
-                      </svg>
-                      <span class="text-gray-600">Click or drag image here</span>
-                      <span class="text-sm text-gray-500">(JPG, PNG, GIF, WEBP - max 10MB)</span>
-                    </div>
-
-                    <%= for entry <- @uploads.image.entries do %>
-                      <div class="mt-4">
-                        <div class="text-sm text-gray-700"><%= entry.client_name %></div>
-                        <div class="w-full bg-gray-200 rounded-full h-2 mt-2">
-                          <div
-                            class="bg-blue-600 h-2 rounded-full"
-                            style={"width: #{entry.progress}%"}
-                          >
-                          </div>
-                        </div>
-                      </div>
-                    <% end %>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={@uploads.image.entries == []}
-                    class="w-full bg-green-600 hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold py-3 px-6 rounded-lg transition-colors"
-                  >
-                    Send Image
-                  </button>
-                </form>
-              </div>
-            </div>
-          </div>
-        <% end %>
-
-        <!-- Message History -->
-        <%= if @selected_device && @messages != [] do %>
-          <div class="mt-8 bg-white rounded-lg shadow-lg p-6">
-            <h2 class="text-2xl font-bold text-gray-800 mb-6">
-              Message History
-            </h2>
-
-            <div class="space-y-4">
-              <%= for message <- @messages do %>
-                <div class={[
-                  "border rounded-lg p-4 transition-colors",
-                  if(message.deleted_at,
-                    do: "border-red-300 bg-red-50 opacity-60",
-                    else: "border-gray-200 hover:bg-gray-50"
+          <div class="mt-8 bg-white rounded-lg shadow-lg overflow-hidden">
+            <!-- Tab Headers -->
+            <div class="flex border-b border-gray-200">
+              <button
+                phx-click="switch_dashboard_tab"
+                phx-value-tab="messages"
+                class={[
+                  "flex-1 py-4 px-6 text-lg font-semibold transition-colors",
+                  if(@active_dashboard_tab == :messages,
+                    do: "bg-blue-600 text-white border-b-4 border-blue-800",
+                    else: "bg-gray-50 text-gray-700 hover:bg-gray-100"
                   )
-                ]}>
-                  <div class="flex justify-between items-start mb-2">
-                    <div class="flex items-center gap-2">
-                      <span class={[
-                        "px-3 py-1 rounded-full text-sm font-medium",
-                        if(message.type == :text,
-                          do: "bg-blue-100 text-blue-800",
-                          else: "bg-purple-100 text-purple-800"
-                        )
-                      ]}>
-                        <%= if message.type == :text, do: "Text", else: "Image" %>
-                      </span>
-                      <%= if message.deleted_at do %>
-                        <span class="px-2 py-1 rounded text-xs bg-red-100 text-red-700 font-medium">
-                          Deleted
-                        </span>
-                      <% end %>
-                    </div>
-                    <div class="flex items-center gap-2">
-                      <span class={[
-                        "px-2 py-1 rounded text-xs",
-                        case message.status do
-                          :sent -> "bg-gray-100 text-gray-700"
-                          :delivered -> "bg-yellow-100 text-yellow-700"
-                          :displayed -> "bg-green-100 text-green-700"
-                        end
-                      ]}>
-                        <%= String.capitalize(to_string(message.status)) %>
-                      </span>
-                      <span class="text-sm text-gray-500">
-                        <%= Calendar.strftime(message.inserted_at, "%b %d, %I:%M %p") %>
-                      </span>
-                    </div>
-                  </div>
+                ]}
+              >
+                Messages
+              </button>
+              <button
+                phx-click="switch_dashboard_tab"
+                phx-value-tab="video_call"
+                class={[
+                  "flex-1 py-4 px-6 text-lg font-semibold transition-colors",
+                  if(@active_dashboard_tab == :video_call,
+                    do: "bg-blue-600 text-white border-b-4 border-blue-800",
+                    else: "bg-gray-50 text-gray-700 hover:bg-gray-100"
+                  )
+                ]}
+              >
+                Video Call
+              </button>
+            </div>
 
-                  <%= if message.type == :text do %>
-                    <p class="text-gray-900 mt-2"><%= message.content %></p>
-                  <% else %>
-                    <div class="mt-2">
-                      <img
-                        src={message.content}
-                        alt="Message image"
-                        class="max-w-xs rounded-lg border border-gray-200"
-                      />
+            <!-- Tab Content -->
+            <div class="p-6">
+              <%= if @active_dashboard_tab == :messages do %>
+                <!-- Messages Tab Content -->
+                <div>
+                  <h2 class="text-2xl font-bold text-gray-800 mb-6">
+                    Send Message to <%= @selected_device.name || "Unnamed Device" %>
+                  </h2>
+
+                  <%= if @send_error do %>
+                    <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-4">
+                      <%= @send_error %>
                     </div>
                   <% end %>
 
-                  <div class="mt-3 pt-3 border-t border-gray-200 flex gap-2">
-                    <%= if message.deleted_at do %>
-                      <button
-                        phx-click="restore_message"
-                        phx-value-id={message.id}
-                        class="text-sm bg-green-600 hover:bg-green-700 text-white font-medium py-1 px-3 rounded transition-colors"
-                      >
-                        Restore
-                      </button>
-                    <% else %>
-                      <button
-                        phx-click="delete_message"
-                        phx-value-id={message.id}
-                        class="text-sm bg-red-600 hover:bg-red-700 text-white font-medium py-1 px-3 rounded transition-colors"
-                      >
-                        Delete
-                      </button>
-                    <% end %>
-                  </div>
-                </div>
-              <% end %>
+                  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Text Message -->
+                    <div>
+                      <h3 class="text-lg font-semibold text-gray-700 mb-4">Send Text Message</h3>
+                      <form phx-submit="send_text" class="space-y-4" id="text-message-form">
+                        <textarea
+                          name="message"
+                          value={@message_text}
+                          placeholder="Enter your message... (Ctrl+Enter to send)"
+                          rows="5"
+                          phx-hook="SubmitOnCtrlEnter"
+                          id="message-textarea"
+                          class="w-full px-4 py-3 text-gray-900 placeholder-gray-400 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-lg"
+                          required
+                        ></textarea>
+                        <button
+                          type="submit"
+                          class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg transition-colors"
+                        >
+                          Send Text
+                        </button>
+                      </form>
+                    </div>
 
-              <%= if @has_more_messages do %>
-                <div class="text-center pt-4">
-                  <button
-                    phx-click="load_more_messages"
-                    class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 px-6 rounded-lg transition-colors"
-                  >
-                    Load More Messages
-                  </button>
+                    <!-- Image Upload -->
+                    <div>
+                      <h3 class="text-lg font-semibold text-gray-700 mb-4">Send Image</h3>
+                      <form phx-submit="send_image" phx-change="validate_upload" class="space-y-4">
+                        <div
+                          phx-hook="DragDrop"
+                          id="image-drop-zone"
+                          class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center cursor-pointer hover:border-blue-400 transition-colors"
+                          phx-click={JS.dispatch("click", to: "##{@uploads.image.ref}")}
+                        >
+                          <.live_file_input upload={@uploads.image} class="hidden" />
+                          <div class="flex flex-col items-center gap-2 pointer-events-none">
+                            <svg
+                              class="w-12 h-12 text-gray-400"
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                              />
+                            </svg>
+                            <span class="text-gray-600">Click or drag image here</span>
+                            <span class="text-sm text-gray-500">(JPG, PNG, GIF, WEBP - max 10MB)</span>
+                          </div>
+
+                          <%= for entry <- @uploads.image.entries do %>
+                            <div class="mt-4">
+                              <div class="text-sm text-gray-700"><%= entry.client_name %></div>
+                              <div class="w-full bg-gray-200 rounded-full h-2 mt-2">
+                                <div
+                                  class="bg-blue-600 h-2 rounded-full"
+                                  style={"width: #{entry.progress}%"}
+                                >
+                                </div>
+                              </div>
+                            </div>
+                          <% end %>
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={@uploads.image.entries == []}
+                          class="w-full bg-green-600 hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold py-3 px-6 rounded-lg transition-colors"
+                        >
+                          Send Image
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+
+                  <!-- Message History -->
+                  <%= if @messages != [] do %>
+                    <div class="mt-8">
+                      <h2 class="text-2xl font-bold text-gray-800 mb-6">
+                        Message History
+                      </h2>
+
+                      <div class="space-y-4">
+                        <%= for message <- @messages do %>
+                          <div class={[
+                            "border rounded-lg p-4 transition-colors",
+                            if(message.deleted_at,
+                              do: "border-red-300 bg-red-50 opacity-60",
+                              else: "border-gray-200 hover:bg-gray-50"
+                            )
+                          ]}>
+                            <div class="flex justify-between items-start mb-2">
+                              <div class="flex items-center gap-2">
+                                <span class={[
+                                  "px-3 py-1 rounded-full text-sm font-medium",
+                                  if(message.type == :text,
+                                    do: "bg-blue-100 text-blue-800",
+                                    else: "bg-purple-100 text-purple-800"
+                                  )
+                                ]}>
+                                  <%= if message.type == :text, do: "Text", else: "Image" %>
+                                </span>
+                                <%= if message.deleted_at do %>
+                                  <span class="px-2 py-1 rounded text-xs bg-red-100 text-red-700 font-medium">
+                                    Deleted
+                                  </span>
+                                <% end %>
+                              </div>
+                              <div class="flex items-center gap-2">
+                                <span class={[
+                                  "px-2 py-1 rounded text-xs",
+                                  case message.status do
+                                    :sent -> "bg-gray-100 text-gray-700"
+                                    :delivered -> "bg-yellow-100 text-yellow-700"
+                                    :displayed -> "bg-green-100 text-green-700"
+                                  end
+                                ]}>
+                                  <%= String.capitalize(to_string(message.status)) %>
+                                </span>
+                                <span class="text-sm text-gray-500">
+                                  <%= Calendar.strftime(message.inserted_at, "%b %d, %I:%M %p") %>
+                                </span>
+                              </div>
+                            </div>
+
+                            <%= if message.type == :text do %>
+                              <p class="text-gray-900 mt-2"><%= message.content %></p>
+                            <% else %>
+                              <div class="mt-2">
+                                <img
+                                  src={message.content}
+                                  alt="Message image"
+                                  class="max-w-xs rounded-lg border border-gray-200"
+                                />
+                              </div>
+                            <% end %>
+
+                            <div class="mt-3 pt-3 border-t border-gray-200 flex gap-2">
+                              <%= if message.deleted_at do %>
+                                <button
+                                  phx-click="restore_message"
+                                  phx-value-id={message.id}
+                                  class="text-sm bg-green-600 hover:bg-green-700 text-white font-medium py-1 px-3 rounded transition-colors"
+                                >
+                                  Restore
+                                </button>
+                              <% else %>
+                                <button
+                                  phx-click="delete_message"
+                                  phx-value-id={message.id}
+                                  class="text-sm bg-red-600 hover:bg-red-700 text-white font-medium py-1 px-3 rounded transition-colors"
+                                >
+                                  Delete
+                                </button>
+                              <% end %>
+                            </div>
+                          </div>
+                        <% end %>
+
+                        <%= if @has_more_messages do %>
+                          <div class="text-center pt-4">
+                            <button
+                              phx-click="load_more_messages"
+                              class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 px-6 rounded-lg transition-colors"
+                            >
+                              Load More Messages
+                            </button>
+                          </div>
+                        <% end %>
+                      </div>
+                    </div>
+                  <% end %>
+                </div>
+              <% else %>
+                <!-- Video Call Tab Content -->
+                <div class="text-center py-12">
+                  <div class="text-gray-400 mb-8">
+                    <svg
+                      class="w-32 h-32 mx-auto mb-6"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
+                      />
+                    </svg>
+                  </div>
+                  <h3 class="text-4xl font-bold text-gray-700 mb-4">Video Call</h3>
+                  <p class="text-2xl text-gray-600 mb-8">Video calling will be available soon!</p>
+                  <div class="bg-blue-50 border-2 border-blue-200 rounded-xl p-6 max-w-2xl mx-auto">
+                    <p class="text-xl text-gray-700">
+                      You'll be able to make video calls with <%= @selected_device.name || "this device" %> from this screen.
+                    </p>
+                  </div>
                 </div>
               <% end %>
             </div>
