@@ -45,7 +45,7 @@ defmodule TechShyWeb.TechShyLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="min-h-screen flex flex-col items-center justify-center bg-gradient-to-b from-blue-50 to-blue-100 p-8">
+    <div class="min-h-screen flex flex-col items-center justify-center bg-gradient-to-b from-blue-50 to-blue-100 p-8" phx-hook="WakeLock" id="wake-lock-pairing">
       <div class="bg-white rounded-2xl shadow-2xl p-12 max-w-2xl w-full text-center">
         <h1 class="text-5xl font-bold text-gray-800 mb-8">
           Device Pairing
