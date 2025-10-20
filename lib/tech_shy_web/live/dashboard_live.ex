@@ -214,7 +214,7 @@ defmodule TechShyWeb.DashboardLive do
                   placeholder="123456"
                   maxlength="6"
                   pattern="[0-9]{6}"
-                  class="w-full px-4 py-3 text-2xl font-mono border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  class="w-full px-4 py-3 text-2xl font-mono text-gray-900 placeholder-gray-400 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
                   required
                 />
               </div>
@@ -228,7 +228,7 @@ defmodule TechShyWeb.DashboardLive do
                   name="device_name"
                   value={@device_name}
                   placeholder="Mom's Tablet"
-                  class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  class="w-full px-4 py-3 text-gray-900 placeholder-gray-400 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
                 />
               </div>
 
@@ -305,7 +305,7 @@ defmodule TechShyWeb.DashboardLive do
                     value={@message_text}
                     placeholder="Enter your message..."
                     rows="5"
-                    class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-lg"
+                    class="w-full px-4 py-3 text-gray-900 placeholder-gray-400 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-lg"
                     required
                   ></textarea>
                   <button
