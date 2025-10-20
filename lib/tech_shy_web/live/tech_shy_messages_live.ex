@@ -81,12 +81,12 @@ defmodule TechShyWeb.TechShyMessagesLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="min-h-screen flex flex-col bg-gradient-to-b from-gray-50 to-gray-100">
+    <div class="h-screen flex flex-col bg-gradient-to-b from-gray-50 to-gray-100 overflow-hidden">
       <!-- Header -->
-      <div class="bg-blue-600 text-white p-6 shadow-lg">
+      <div class="bg-blue-600 text-white p-4 shadow-lg flex-shrink-0">
         <div class="max-w-4xl mx-auto flex justify-between items-center">
-          <h1 class="text-3xl font-bold">Messages</h1>
-          <div class="text-xl">
+          <h1 class="text-2xl font-bold">Messages</h1>
+          <div class="text-lg">
             <%= if @total_messages > 0 do %>
               <%= @current_index + 1 %> of <%= @total_messages %>
             <% else %>
@@ -97,31 +97,33 @@ defmodule TechShyWeb.TechShyMessagesLive do
       </div>
 
       <!-- Message Display Area -->
-      <div class="flex-1 flex items-center justify-center p-8">
+      <div class="flex-1 flex items-center justify-center p-4 overflow-hidden">
         <%= if @current_message do %>
-          <div class="bg-white rounded-2xl shadow-2xl p-12 max-w-4xl w-full">
+          <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-4xl w-full h-full max-h-full flex flex-col overflow-hidden">
             <%= if @current_message.type == :text do %>
-              <div class="text-4xl text-gray-800 leading-relaxed text-center">
-                <%= @current_message.content %>
+              <div class="text-4xl text-gray-800 leading-relaxed text-center flex-1 flex items-center justify-center overflow-auto">
+                <div class="p-4">
+                  <%= @current_message.content %>
+                </div>
               </div>
             <% else %>
-              <div class="flex items-center justify-center">
+              <div class="flex-1 flex items-center justify-center overflow-hidden">
                 <img
                   src={@current_message.content}
                   alt="Message image"
-                  class="max-w-full max-h-[600px] rounded-lg shadow-lg"
+                  class="max-w-full max-h-full object-contain rounded-lg shadow-lg"
                 />
               </div>
             <% end %>
 
-            <div class="mt-8 text-gray-500 text-center text-xl">
+            <div class="mt-4 text-gray-500 text-center text-lg flex-shrink-0">
               <%= Calendar.strftime(@current_message.inserted_at, "%B %d, %Y at %I:%M %p") %>
             </div>
           </div>
         <% else %>
-          <div class="bg-white rounded-2xl shadow-xl p-12 max-w-2xl w-full text-center">
+          <div class="bg-white rounded-2xl shadow-xl p-8 max-w-2xl w-full text-center">
             <div class="text-gray-400 text-3xl mb-4">
-              <svg class="w-24 h-24 mx-auto mb-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-20 h-20 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"></path>
               </svg>
             </div>
@@ -132,12 +134,12 @@ defmodule TechShyWeb.TechShyMessagesLive do
       </div>
 
       <!-- Navigation Controls -->
-      <div class="bg-white border-t border-gray-200 p-6 shadow-lg">
-        <div class="max-w-4xl mx-auto flex gap-6">
+      <div class="bg-white border-t border-gray-200 p-4 shadow-lg flex-shrink-0">
+        <div class="max-w-4xl mx-auto flex gap-4">
           <button
             phx-click="prev"
             disabled={@current_index == 0 || @total_messages == 0}
-            class="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold py-8 px-8 rounded-xl text-3xl transition-colors shadow-lg"
+            class="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold py-6 px-6 rounded-xl text-2xl transition-colors shadow-lg"
           >
             ← Previous
           </button>
@@ -145,7 +147,7 @@ defmodule TechShyWeb.TechShyMessagesLive do
           <button
             phx-click="next"
             disabled={@current_index >= @total_messages - 1 || @total_messages == 0}
-            class="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold py-8 px-8 rounded-xl text-3xl transition-colors shadow-lg"
+            class="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold py-6 px-6 rounded-xl text-2xl transition-colors shadow-lg"
           >
             Next →
           </button>
