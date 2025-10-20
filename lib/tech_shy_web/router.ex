@@ -11,6 +11,7 @@ defmodule TechShyWeb.Router do
     plug :protect_from_forgery
     plug :put_secure_browser_headers
     plug :fetch_current_scope_for_user
+    plug TechShyWeb.Plugs.DeviceSession
   end
 
   pipeline :api do
@@ -20,7 +21,9 @@ defmodule TechShyWeb.Router do
   scope "/", TechShyWeb do
     pipe_through :browser
 
-    get "/", PageController, :home
+    live "/", PageLive, :home
+    live "/tech-shy", TechShyLive, :pair
+    live "/tech-shy/messages", TechShyMessagesLive, :show
     get "/uploads/:filename", UploadController, :show
   end
 
@@ -55,6 +58,7 @@ defmodule TechShyWeb.Router do
       on_mount: [{TechShyWeb.UserAuth, :require_authenticated}] do
       live "/users/settings", UserLive.Settings, :edit
       live "/users/settings/confirm-email/:token", UserLive.Settings, :confirm_email
+      live "/dashboard", DashboardLive, :index
     end
 
     post "/users/update-password", UserSessionController, :update_password

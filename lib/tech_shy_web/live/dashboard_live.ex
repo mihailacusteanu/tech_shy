@@ -1,0 +1,370 @@
+defmodule TechShyWeb.DashboardLive do
+  use TechShyWeb, :live_view
+
+  alias TechShy.Devices
+  alias TechShy.Messages
+  alias TechShy.Storage
+
+  @impl true
+  def mount(_params, _session, socket) do
+    user = socket.assigns.current_user
+
+    if user do
+      devices = Devices.list_user_devices(user)
+      selected_device = List.first(devices)
+
+      socket =
+        socket
+        |> assign(
+          devices: devices,
+          selected_device: selected_device,
+          pairing_code: "",
+          device_name: "",
+          message_text: "",
+          pairing_error: nil,
+          send_error: nil
+        )
+        |> allow_upload(:image,
+          accept: ~w(.jpg .jpeg .png .gif .webp),
+          max_entries: 1,
+          max_file_size: 10_000_000
+        )
+
+      {:ok, socket}
+    else
+      {:ok, push_navigate(socket, to: ~p"/users/log-in")}
+    end
+  end
+
+  @impl true
+  def handle_event("pair_device", %{"pairing_code" => code, "device_name" => name}, socket) do
+    case Devices.find_by_code(code) do
+      nil ->
+        {:noreply, assign(socket, pairing_error: "Invalid pairing code")}
+
+      device ->
+        case Devices.pair_device(device, socket.assigns.current_user, name) do
+          {:ok, paired_device} ->
+            # Broadcast pairing event
+            Phoenix.PubSub.broadcast(
+              TechShy.PubSub,
+              "device:#{paired_device.id}",
+              %{type: :paired}
+            )
+
+            devices = Devices.list_user_devices(socket.assigns.current_user)
+
+            socket =
+              socket
+              |> assign(
+                devices: devices,
+                selected_device: paired_device,
+                pairing_code: "",
+                device_name: "",
+                pairing_error: nil
+              )
+              |> put_flash(:info, "Device paired successfully!")
+
+            {:noreply, socket}
+
+          {:error, :already_paired} ->
+            {:noreply, assign(socket, pairing_error: "This device is already paired to another account")}
+
+          {:error, _} ->
+            {:noreply, assign(socket, pairing_error: "Failed to pair device")}
+        end
+    end
+  end
+
+  @impl true
+  def handle_event("select_device", %{"device-id" => device_id}, socket) do
+    device_id = String.to_integer(device_id)
+    selected_device = Enum.find(socket.assigns.devices, &(&1.id == device_id))
+    {:noreply, assign(socket, selected_device: selected_device)}
+  end
+
+  @impl true
+  def handle_event("send_text", %{"message" => text}, socket) do
+    if socket.assigns.selected_device && String.trim(text) != "" do
+      case Messages.send_text(
+             socket.assigns.current_user,
+             socket.assigns.selected_device,
+             text
+           ) do
+        {:ok, message} ->
+          # Broadcast to device
+          Phoenix.PubSub.broadcast(
+            TechShy.PubSub,
+            "device:#{socket.assigns.selected_device.id}",
+            %{type: :new_message, message: message}
+          )
+
+          socket =
+            socket
+            |> assign(message_text: "", send_error: nil)
+            |> put_flash(:info, "Message sent!")
+
+          {:noreply, socket}
+
+        {:error, _} ->
+          {:noreply, assign(socket, send_error: "Failed to send message")}
+      end
+    else
+      {:noreply, assign(socket, send_error: "Please select a device and enter a message")}
+    end
+  end
+
+  @impl true
+  def handle_event("validate_upload", _params, socket) do
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_event("send_image", _params, socket) do
+    if socket.assigns.selected_device do
+      uploaded_files =
+        consume_uploaded_entries(socket, :image, fn %{path: path}, entry ->
+          # Upload to storage
+          case Storage.put(path, filename: entry.client_name) do
+            {:ok, url} -> {:ok, url}
+            {:error, _} -> {:postpone, :error}
+          end
+        end)
+
+      case uploaded_files do
+        [url] ->
+          case Messages.send_image(
+                 socket.assigns.current_user,
+                 socket.assigns.selected_device,
+                 url
+               ) do
+            {:ok, message} ->
+              # Broadcast to device
+              Phoenix.PubSub.broadcast(
+                TechShy.PubSub,
+                "device:#{socket.assigns.selected_device.id}",
+                %{type: :new_message, message: message}
+              )
+
+              socket =
+                socket
+                |> assign(send_error: nil)
+                |> put_flash(:info, "Image sent!")
+
+              {:noreply, socket}
+
+            {:error, _} ->
+              {:noreply, assign(socket, send_error: "Failed to send image")}
+          end
+
+        [] ->
+          {:noreply, assign(socket, send_error: "Please select an image")}
+
+        _ ->
+          {:noreply, assign(socket, send_error: "Upload failed")}
+      end
+    else
+      {:noreply, assign(socket, send_error: "Please select a device first")}
+    end
+  end
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <div class="min-h-screen bg-gray-50">
+      <!-- Header -->
+      <div class="bg-blue-600 text-white p-6 shadow-lg">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+          <h1 class="text-3xl font-bold">Admin Dashboard</h1>
+          <div class="flex items-center gap-4">
+            <span class="text-lg"><%= @current_user.email %></span>
+            <.link
+              href={~p"/users/log-out"}
+              method="delete"
+              class="bg-blue-700 hover:bg-blue-800 px-4 py-2 rounded-lg transition-colors"
+            >
+              Log Out
+            </.link>
+          </div>
+        </div>
+      </div>
+
+      <div class="max-w-7xl mx-auto p-8">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <!-- Pair New Device -->
+          <div class="bg-white rounded-lg shadow-lg p-6">
+            <h2 class="text-2xl font-bold text-gray-800 mb-6">Pair New Device</h2>
+
+            <form phx-submit="pair_device" class="space-y-4">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">
+                  Pairing Code (from tablet)
+                </label>
+                <input
+                  type="text"
+                  name="pairing_code"
+                  value={@pairing_code}
+                  placeholder="123456"
+                  maxlength="6"
+                  pattern="[0-9]{6}"
+                  class="w-full px-4 py-3 text-2xl font-mono border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  required
+                />
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">
+                  Device Name (optional)
+                </label>
+                <input
+                  type="text"
+                  name="device_name"
+                  value={@device_name}
+                  placeholder="Mom's Tablet"
+                  class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+
+              <%= if @pairing_error do %>
+                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+                  <%= @pairing_error %>
+                </div>
+              <% end %>
+
+              <button
+                type="submit"
+                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg transition-colors"
+              >
+                Pair Device
+              </button>
+            </form>
+          </div>
+
+          <!-- Paired Devices List -->
+          <div class="bg-white rounded-lg shadow-lg p-6">
+            <h2 class="text-2xl font-bold text-gray-800 mb-6">Your Devices</h2>
+
+            <%= if @devices == [] do %>
+              <p class="text-gray-500 text-center py-8">
+                No devices paired yet. Pair a device using the form on the left.
+              </p>
+            <% else %>
+              <div class="space-y-3">
+                <%= for device <- @devices do %>
+                  <button
+                    phx-click="select_device"
+                    phx-value-device-id={device.id}
+                    class={[
+                      "w-full text-left px-4 py-3 rounded-lg border-2 transition-colors",
+                      if(@selected_device && @selected_device.id == device.id,
+                        do: "border-blue-600 bg-blue-50",
+                        else: "border-gray-200 hover:border-blue-300"
+                      )
+                    ]}
+                  >
+                    <div class="font-semibold text-lg">
+                      <%= device.name || "Unnamed Device" %>
+                    </div>
+                    <div class="text-sm text-gray-500">
+                      Paired <%= Calendar.strftime(device.paired_at, "%B %d, %Y") %>
+                    </div>
+                  </button>
+                <% end %>
+              </div>
+            <% end %>
+          </div>
+        </div>
+
+        <!-- Send Message Section -->
+        <%= if @selected_device do %>
+          <div class="mt-8 bg-white rounded-lg shadow-lg p-6">
+            <h2 class="text-2xl font-bold text-gray-800 mb-6">
+              Send Message to <%= @selected_device.name || "Unnamed Device" %>
+            </h2>
+
+            <%= if @send_error do %>
+              <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-4">
+                <%= @send_error %>
+              </div>
+            <% end %>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <!-- Text Message -->
+              <div>
+                <h3 class="text-lg font-semibold text-gray-700 mb-4">Send Text Message</h3>
+                <form phx-submit="send_text" class="space-y-4">
+                  <textarea
+                    name="message"
+                    value={@message_text}
+                    placeholder="Enter your message..."
+                    rows="5"
+                    class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-lg"
+                    required
+                  ></textarea>
+                  <button
+                    type="submit"
+                    class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg transition-colors"
+                  >
+                    Send Text
+                  </button>
+                </form>
+              </div>
+
+              <!-- Image Upload -->
+              <div>
+                <h3 class="text-lg font-semibold text-gray-700 mb-4">Send Image</h3>
+                <form phx-submit="send_image" phx-change="validate_upload" class="space-y-4">
+                  <div class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
+                    <.live_file_input upload={@uploads.image} class="hidden" id="image-upload" />
+                    <label
+                      for="image-upload"
+                      class="cursor-pointer flex flex-col items-center gap-2"
+                    >
+                      <svg
+                        class="w-12 h-12 text-gray-400"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                        />
+                      </svg>
+                      <span class="text-gray-600">Click to select image</span>
+                      <span class="text-sm text-gray-500">(JPG, PNG, GIF, WEBP - max 10MB)</span>
+                    </label>
+
+                    <%= for entry <- @uploads.image.entries do %>
+                      <div class="mt-4">
+                        <div class="text-sm text-gray-700"><%= entry.client_name %></div>
+                        <div class="w-full bg-gray-200 rounded-full h-2 mt-2">
+                          <div
+                            class="bg-blue-600 h-2 rounded-full"
+                            style={"width: #{entry.progress}%"}
+                          >
+                          </div>
+                        </div>
+                      </div>
+                    <% end %>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={@uploads.image.entries == []}
+                    class="w-full bg-green-600 hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold py-3 px-6 rounded-lg transition-colors"
+                  >
+                    Send Image
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+        <% end %>
+      </div>
+    </div>
+    """
+  end
+end

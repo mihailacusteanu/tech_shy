@@ -196,11 +196,13 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
 - [x] User authentication (`mix phx.gen.auth Accounts User users`)
 - [x] Email confirmation disabled → confirmation link printed to console
 - [x] Device schema & registration logic
-- [ ] TechShyLive pairing flow using **cookies** (no JS)
-- [ ] DashboardLive device pairing form
-- [ ] TechShyMessagesLive message display
-- [ ] PubSub broadcast between dashboard ↔ tablet
-- [ ] Basic UI with large, readable buttons and text  
+- [x] Message schema & context
+- [x] Storage abstraction layer (local + S3 ready)
+- [x] TechShyLive pairing flow using **cookies** (no JS)
+- [x] DashboardLive device pairing form
+- [x] TechShyMessagesLive message display
+- [x] PubSub broadcast between dashboard ↔ tablet
+- [x] Basic UI with large, readable buttons and text  
 
 ---
 
