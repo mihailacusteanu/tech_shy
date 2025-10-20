@@ -119,19 +119,22 @@ defmodule TechShyWeb.TechShyMessagesLive do
       <!-- Header with Tabs -->
       <div class="bg-blue-600 text-white shadow-lg flex-shrink-0">
         <!-- Tab Navigation -->
-        <div class="flex border-b border-blue-500">
+        <div class="flex">
           <button
             phx-click="switch_tab"
             phx-value-tab="messages"
             class={[
-              "flex-1 py-4 px-6 text-xl font-semibold transition-colors",
+              "flex-1 py-4 px-6 text-xl font-semibold transition-colors flex items-center justify-center gap-3",
               if(@active_tab == :messages,
-                do: "bg-blue-700 border-b-4 border-white",
-                else: "bg-blue-600 hover:bg-blue-700"
+                do: "bg-blue-600 border-b-8 border-red-500",
+                else: "bg-blue-800 hover:bg-blue-700"
               )
             ]}
           >
-            Messages
+            <span>Messages</span>
+            <%= if @total_messages > 0 do %>
+              <span class="text-lg opacity-90">(<%= @current_index + 1 %> of <%= @total_messages %>)</span>
+            <% end %>
           </button>
           <button
             phx-click="switch_tab"
@@ -139,35 +142,14 @@ defmodule TechShyWeb.TechShyMessagesLive do
             class={[
               "flex-1 py-4 px-6 text-xl font-semibold transition-colors",
               if(@active_tab == :video_call,
-                do: "bg-blue-700 border-b-4 border-white",
-                else: "bg-blue-600 hover:bg-blue-700"
+                do: "bg-blue-600 border-b-8 border-red-500",
+                else: "bg-blue-800 hover:bg-blue-700"
               )
             ]}
           >
             Video Call
           </button>
         </div>
-        <!-- Tab Content Info -->
-        <%= if @active_tab == :messages do %>
-          <div class="p-4">
-            <div class="max-w-4xl mx-auto flex justify-between items-center">
-              <h2 class="text-xl font-bold">Your Messages</h2>
-              <div class="text-lg">
-                <%= if @total_messages > 0 do %>
-                  <%= @current_index + 1 %> of <%= @total_messages %>
-                <% else %>
-                  No messages
-                <% end %>
-              </div>
-            </div>
-          </div>
-        <% else %>
-          <div class="p-4">
-            <div class="max-w-4xl mx-auto">
-              <h2 class="text-xl font-bold">Video Call</h2>
-            </div>
-          </div>
-        <% end %>
       </div>
 
       <!-- Tab Content -->
