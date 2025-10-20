@@ -22,9 +22,19 @@ defmodule TechShyWeb.Router do
     pipe_through :browser
 
     live "/", PageLive, :home
-    live "/tech-shy", TechShyLive, :pair
-    live "/tech-shy/messages", TechShyMessagesLive, :show
     get "/uploads/:filename", UploadController, :show
+  end
+
+  # Device routes (no navigation bar for elderly users)
+  scope "/tech-shy", TechShyWeb do
+    pipe_through :browser
+
+    live_session :device,
+      root_layout: {TechShyWeb.Layouts, :device_root},
+      layout: false do
+      live "/", TechShyLive, :pair
+      live "/messages", TechShyMessagesLive, :show
+    end
   end
 
   # Other scopes may use custom stacks.
