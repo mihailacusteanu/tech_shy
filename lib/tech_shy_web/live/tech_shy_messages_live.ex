@@ -81,7 +81,7 @@ defmodule TechShyWeb.TechShyMessagesLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="h-screen flex flex-col bg-gradient-to-b from-gray-50 to-gray-100 overflow-hidden">
+    <div class="fixed inset-0 flex flex-col bg-gradient-to-b from-gray-50 to-gray-100 overflow-hidden">
       <!-- Header -->
       <div class="bg-blue-600 text-white p-4 shadow-lg flex-shrink-0">
         <div class="max-w-4xl mx-auto flex justify-between items-center">
