@@ -335,6 +335,282 @@ Hooks.DynamicChunking = {
   }
 }
 
+// WebRTC Video Call Hook - handles peer-to-peer video calling
+Hooks.VideoCall = {
+  mounted() {
+    this.peerConnection = null
+    this.channel = null
+    this.localStream = null
+    this.deviceId = this.el.dataset.deviceId
+    this.isAdmin = this.el.dataset.isAdmin === "true"
+
+    // Get user/device info for socket connection
+    const currentUserId = this.el.dataset.userId
+    const deviceUuid = this.el.dataset.deviceUuid
+
+    // Connect to Phoenix Socket
+    const socketParams = currentUserId
+      ? { current_user_id: currentUserId }
+      : { device_uuid: deviceUuid }
+
+    const socket = new Socket("/socket", { params: socketParams })
+    socket.connect()
+
+    // Join the video call channel for this device
+    this.channel = socket.channel(`video_call:${this.deviceId}`, {})
+
+    this.channel.join()
+      .receive("ok", () => {
+        console.log("[VideoCall] Joined channel successfully")
+      })
+      .receive("error", (resp) => {
+        console.error("[VideoCall] Unable to join channel", resp)
+      })
+
+    // Listen for call events from the server
+    this.channel.on("call_initiated", () => {
+      console.log("[VideoCall] Incoming call")
+      this.pushEvent("incoming_call", {})
+    })
+
+    this.channel.on("call_accepted", () => {
+      console.log("[VideoCall] Call accepted")
+      this.pushEvent("call_accepted", {})
+    })
+
+    this.channel.on("call_rejected", () => {
+      console.log("[VideoCall] Call rejected")
+      this.pushEvent("call_rejected", {})
+      this.cleanup()
+    })
+
+    this.channel.on("call_ended", () => {
+      console.log("[VideoCall] Call ended")
+      this.pushEvent("call_ended", {})
+      this.cleanup()
+    })
+
+    this.channel.on("webrtc_offer", ({ offer }) => {
+      console.log("[VideoCall] Received WebRTC offer")
+      this.handleOffer(offer)
+    })
+
+    this.channel.on("webrtc_answer", ({ answer }) => {
+      console.log("[VideoCall] Received WebRTC answer")
+      this.handleAnswer(answer)
+    })
+
+    this.channel.on("ice_candidate", ({ candidate }) => {
+      console.log("[VideoCall] Received ICE candidate")
+      this.handleIceCandidate(candidate)
+    })
+
+    // Listen for events from LiveView
+    this.handleEvent("start_call", () => {
+      console.log("[VideoCall] Starting call")
+      this.startCall()
+    })
+
+    this.handleEvent("accept_call", () => {
+      console.log("[VideoCall] Accepting call")
+      this.acceptCall()
+    })
+
+    this.handleEvent("reject_call", () => {
+      console.log("[VideoCall] Rejecting call")
+      this.channel.push("call_rejected", {})
+      this.cleanup()
+    })
+
+    this.handleEvent("end_call", () => {
+      console.log("[VideoCall] Ending call")
+      this.channel.push("call_ended", {})
+      this.cleanup()
+    })
+  },
+
+  async startCall() {
+    try {
+      // Get local media stream
+      this.localStream = await navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: true
+      })
+
+      // Display local video
+      const localVideo = document.getElementById("local-video")
+      if (localVideo) {
+        localVideo.srcObject = this.localStream
+      }
+
+      // Create peer connection
+      this.createPeerConnection()
+
+      // Add local stream to peer connection
+      this.localStream.getTracks().forEach(track => {
+        this.peerConnection.addTrack(track, this.localStream)
+      })
+
+      // Create and send offer
+      const offer = await this.peerConnection.createOffer()
+      await this.peerConnection.setLocalDescription(offer)
+
+      console.log("[VideoCall] Sending offer")
+      this.channel.push("webrtc_offer", { offer: offer })
+      this.channel.push("call_initiated", {})
+
+    } catch (error) {
+      console.error("[VideoCall] Error starting call:", error)
+      this.pushEvent("call_error", { error: error.message })
+      this.cleanup()
+    }
+  },
+
+  async acceptCall() {
+    try {
+      // Get local media stream
+      this.localStream = await navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: true
+      })
+
+      // Display local video
+      const localVideo = document.getElementById("local-video")
+      if (localVideo) {
+        localVideo.srcObject = this.localStream
+      }
+
+      // Notify admin that call was accepted
+      this.channel.push("call_accepted", {})
+
+    } catch (error) {
+      console.error("[VideoCall] Error accepting call:", error)
+      this.pushEvent("call_error", { error: error.message })
+      this.cleanup()
+    }
+  },
+
+  async handleOffer(offer) {
+    try {
+      // Create peer connection if it doesn't exist
+      if (!this.peerConnection) {
+        this.createPeerConnection()
+
+        // Add local stream to peer connection (already obtained in acceptCall)
+        if (this.localStream) {
+          this.localStream.getTracks().forEach(track => {
+            this.peerConnection.addTrack(track, this.localStream)
+          })
+        }
+      }
+
+      // Set remote description
+      await this.peerConnection.setRemoteDescription(new RTCSessionDescription(offer))
+
+      // Create and send answer
+      const answer = await this.peerConnection.createAnswer()
+      await this.peerConnection.setLocalDescription(answer)
+
+      console.log("[VideoCall] Sending answer")
+      this.channel.push("webrtc_answer", { answer: answer })
+
+    } catch (error) {
+      console.error("[VideoCall] Error handling offer:", error)
+      this.pushEvent("call_error", { error: error.message })
+    }
+  },
+
+  async handleAnswer(answer) {
+    try {
+      await this.peerConnection.setRemoteDescription(new RTCSessionDescription(answer))
+      console.log("[VideoCall] Remote description set")
+    } catch (error) {
+      console.error("[VideoCall] Error handling answer:", error)
+      this.pushEvent("call_error", { error: error.message })
+    }
+  },
+
+  async handleIceCandidate(candidate) {
+    try {
+      if (this.peerConnection && candidate) {
+        await this.peerConnection.addIceCandidate(new RTCIceCandidate(candidate))
+        console.log("[VideoCall] ICE candidate added")
+      }
+    } catch (error) {
+      console.error("[VideoCall] Error adding ICE candidate:", error)
+    }
+  },
+
+  createPeerConnection() {
+    // STUN server for NAT traversal
+    const configuration = {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
+    }
+
+    this.peerConnection = new RTCPeerConnection(configuration)
+
+    // Handle ICE candidates
+    this.peerConnection.onicecandidate = (event) => {
+      if (event.candidate) {
+        console.log("[VideoCall] Sending ICE candidate")
+        this.channel.push("ice_candidate", { candidate: event.candidate })
+      }
+    }
+
+    // Handle remote stream
+    this.peerConnection.ontrack = (event) => {
+      console.log("[VideoCall] Received remote track")
+      const remoteVideo = document.getElementById("remote-video")
+      if (remoteVideo && event.streams[0]) {
+        remoteVideo.srcObject = event.streams[0]
+      }
+    }
+
+    // Handle connection state changes
+    this.peerConnection.onconnectionstatechange = () => {
+      console.log("[VideoCall] Connection state:", this.peerConnection.connectionState)
+      if (this.peerConnection.connectionState === "connected") {
+        this.pushEvent("call_connected", {})
+      } else if (this.peerConnection.connectionState === "failed" ||
+                 this.peerConnection.connectionState === "disconnected") {
+        this.pushEvent("call_disconnected", {})
+      }
+    }
+  },
+
+  cleanup() {
+    console.log("[VideoCall] Cleaning up")
+
+    // Stop local stream
+    if (this.localStream) {
+      this.localStream.getTracks().forEach(track => track.stop())
+      this.localStream = null
+    }
+
+    // Close peer connection
+    if (this.peerConnection) {
+      this.peerConnection.close()
+      this.peerConnection = null
+    }
+
+    // Clear video elements
+    const localVideo = document.getElementById("local-video")
+    const remoteVideo = document.getElementById("remote-video")
+    if (localVideo) localVideo.srcObject = null
+    if (remoteVideo) remoteVideo.srcObject = null
+  },
+
+  destroyed() {
+    this.cleanup()
+    if (this.channel) {
+      this.channel.leave()
+    }
+  }
+}
+
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,

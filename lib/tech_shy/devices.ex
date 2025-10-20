@@ -190,6 +190,24 @@ defmodule TechShy.Devices do
   end
 
   @doc """
+  Gets a single device by ID.
+
+  Returns nil if the device does not exist.
+
+  ## Examples
+
+      iex> get_device(123)
+      %Device{}
+
+      iex> get_device(456)
+      nil
+
+  """
+  def get_device(id) when is_integer(id) do
+    Repo.get(Device, id)
+  end
+
+  @doc """
   Gets a single device by UUID.
 
   Returns nil if the device does not exist.

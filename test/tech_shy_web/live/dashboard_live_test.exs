@@ -95,7 +95,7 @@ defmodule TechShyWeb.DashboardLiveTest do
 
       # Should now show Video Call content
       assert has_element?(lv, "h3", "Video Call")
-      assert has_element?(lv, "p", "Video calling will be available soon!")
+      assert has_element?(lv, "button", "Start Video Call")
 
       # Should NOT show message form
       refute has_element?(lv, "textarea[name=\"message\"]")

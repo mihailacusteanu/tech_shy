@@ -41,7 +41,8 @@ defmodule TechShyWeb.DashboardLive do
           message_text: "",
           pairing_error: nil,
           send_error: nil,
-          active_dashboard_tab: :messages
+          active_dashboard_tab: :messages,
+          call_state: :idle
         )
         |> load_messages()
         |> allow_upload(:image,
@@ -228,6 +229,31 @@ defmodule TechShyWeb.DashboardLive do
   end
 
   @impl true
+  def handle_event("start_video_call", _params, socket) do
+    socket =
+      socket
+      |> assign(call_state: :calling)
+      |> push_event("start_call", %{})
+
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_event("end_video_call", _params, socket) do
+    socket =
+      socket
+      |> assign(call_state: :idle)
+      |> push_event("end_call", %{})
+
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_event("call_error", %{"error" => error}, socket) do
+    {:noreply, assign(socket, call_state: :idle) |> put_flash(:error, "Call error: #{error}")}
+  end
+
+  @impl true
   def handle_event("send_image", _params, socket) do
     if socket.assigns.selected_device do
       uploaded_files =
@@ -305,6 +331,42 @@ defmodule TechShyWeb.DashboardLive do
       end
 
     {:noreply, assign(socket, devices: updated_devices, selected_device: selected_device)}
+  end
+
+  @impl true
+  def handle_info({:incoming_call, _payload}, socket) do
+    # Admin doesn't receive incoming calls (they initiate)
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_info({:call_accepted, _payload}, socket) do
+    {:noreply, assign(socket, call_state: :connected)}
+  end
+
+  @impl true
+  def handle_info({:call_rejected, _payload}, socket) do
+    {:noreply, assign(socket, call_state: :idle) |> put_flash(:error, "Call was rejected")}
+  end
+
+  @impl true
+  def handle_info({:call_ended, _payload}, socket) do
+    {:noreply, assign(socket, call_state: :idle)}
+  end
+
+  @impl true
+  def handle_info({:call_connected, _payload}, socket) do
+    {:noreply, assign(socket, call_state: :connected)}
+  end
+
+  @impl true
+  def handle_info({:call_disconnected, _payload}, socket) do
+    {:noreply, assign(socket, call_state: :idle) |> put_flash(:info, "Call disconnected")}
+  end
+
+  @impl true
+  def handle_info({:call_error, %{error: error}}, socket) do
+    {:noreply, assign(socket, call_state: :idle) |> put_flash(:error, "Call error: #{error}")}
   end
 
   @impl true
@@ -657,29 +719,113 @@ defmodule TechShyWeb.DashboardLive do
                 </div>
               <% else %>
                 <!-- Video Call Tab Content -->
-                <div class="text-center py-12">
-                  <div class="text-gray-400 mb-8">
-                    <svg
-                      class="w-32 h-32 mx-auto mb-6"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
-                      />
-                    </svg>
-                  </div>
-                  <h3 class="text-4xl font-bold text-gray-700 mb-4">Video Call</h3>
-                  <p class="text-2xl text-gray-600 mb-8">Video calling will be available soon!</p>
-                  <div class="bg-blue-50 border-2 border-blue-200 rounded-xl p-6 max-w-2xl mx-auto">
-                    <p class="text-xl text-gray-700">
-                      You'll be able to make video calls with <%= @selected_device.name || "this device" %> from this screen.
-                    </p>
-                  </div>
+                <div
+                  phx-hook="VideoCall"
+                  id="video-call-container"
+                  data-device-id={@selected_device.id}
+                  data-user-id={@current_user.id}
+                  data-is-admin="true"
+                >
+                  <%= if @call_state == :idle do %>
+                    <!-- Idle State - Show Call Button -->
+                    <div class="text-center py-12">
+                      <div class="text-gray-400 mb-8">
+                        <svg
+                          class="w-32 h-32 mx-auto mb-6"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
+                          />
+                        </svg>
+                      </div>
+                      <h3 class="text-4xl font-bold text-gray-700 mb-4">Video Call</h3>
+                      <p class="text-2xl text-gray-600 mb-8">
+                        Call <%= @selected_device.name || "the device" %>
+                      </p>
+                      <button
+                        phx-click="start_video_call"
+                        class="bg-green-600 hover:bg-green-700 text-white font-bold text-2xl py-6 px-12 rounded-xl transition-colors shadow-lg"
+                      >
+                        <div class="flex items-center gap-4">
+                          <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
+                            />
+                          </svg>
+                          <span>Start Video Call</span>
+                        </div>
+                      </button>
+                    </div>
+                  <% else %>
+                    <!-- Calling/Connected State - Show Video -->
+                    <div class="relative bg-black rounded-lg overflow-hidden" style="aspect-ratio: 16/9;">
+                      <!-- Remote Video (Full Screen) -->
+                      <video
+                        id="remote-video"
+                        autoplay
+                        playsinline
+                        class="w-full h-full object-cover"
+                      ></video>
+
+                      <!-- Local Video (Picture-in-Picture) -->
+                      <div class="absolute top-4 right-4 w-64 h-48 bg-gray-800 rounded-lg overflow-hidden shadow-2xl border-2 border-white">
+                        <video
+                          id="local-video"
+                          autoplay
+                          playsinline
+                          muted
+                          class="w-full h-full object-cover"
+                        ></video>
+                      </div>
+
+                      <!-- Call Status Indicator -->
+                      <div class="absolute top-4 left-4 bg-black bg-opacity-70 text-white px-4 py-2 rounded-lg">
+                        <%= case @call_state do %>
+                          <% :calling -> %>
+                            <div class="flex items-center gap-2">
+                              <div class="w-3 h-3 bg-yellow-500 rounded-full animate-pulse"></div>
+                              <span class="text-lg">Calling...</span>
+                            </div>
+                          <% :connected -> %>
+                            <div class="flex items-center gap-2">
+                              <div class="w-3 h-3 bg-green-500 rounded-full"></div>
+                              <span class="text-lg">Connected</span>
+                            </div>
+                          <% _ -> %>
+                            <span class="text-lg">Idle</span>
+                        <% end %>
+                      </div>
+
+                      <!-- Call Controls -->
+                      <div class="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex gap-4">
+                        <button
+                          phx-click="end_video_call"
+                          class="bg-red-600 hover:bg-red-700 text-white font-bold py-4 px-8 rounded-full transition-colors shadow-lg"
+                        >
+                          <div class="flex items-center gap-2">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12"
+                              />
+                            </svg>
+                            <span class="text-xl">End Call</span>
+                          </div>
+                        </button>
+                      </div>
+                    </div>
+                  <% end %>
                 </div>
               <% end %>
             </div>

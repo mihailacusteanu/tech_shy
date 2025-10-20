@@ -349,12 +349,54 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
 ---
 
 ### **Phase 3 — Real-time Calls (WebRTC)**
-- [ ] Implement WebRTC signaling via Phoenix Channels
-- [x] Prepare dashboard UI with Video Call tab (Phase 1.8)
-- [ ] Add call initiation from dashboard
-- [ ] Simplify call acceptance for tablet users (big Accept/Reject buttons)
-- [ ] Basic camera & microphone handling
-- [ ] Call status indicators and controls
+- [x] **Feature: WebRTC Video Calling**
+  - **Goal**: Enable real-time video calls between admin dashboard and tablet devices
+  - **Implementation**: WebRTC with Phoenix Channels for signaling
+  - **Signaling Protocol**:
+    - Use Phoenix Channels for WebRTC signaling (offer/answer/ICE candidates)
+    - Channel topic: `"video_call:#{device_id}"`
+    - Admin initiates call, tablet accepts/rejects
+    - Handle call states: idle, calling, ringing, connected, ended
+  - **Dashboard (Admin Side)**:
+    - Green "Start Video Call" button in Video Call tab
+    - Shows call status: "Calling...", "Connected", etc.
+    - Video display area with local and remote video
+    - Call controls: Mute, Camera off, End Call (red button)
+    - Auto-cleanup on call end
+  - **Tablet (Device Side)**:
+    - Green "Call Admin" button in Video Call tab
+    - Incoming call overlay with large Accept (green) / Reject (red) buttons
+    - Full-screen video display during call
+    - Large, accessible End Call button
+    - Call status indicators
+  - **WebRTC Implementation**:
+    - Use browser's native WebRTC APIs
+    - STUN server for NAT traversal (Google's public STUN)
+    - Peer-to-peer connection (no media server needed)
+    - Automatic ICE candidate gathering and exchange
+    - Graceful error handling for camera/mic permissions
+  - **Channel Events**:
+    - `call_initiated`: Admin starts call to tablet
+    - `call_accepted`: Tablet accepts incoming call
+    - `call_rejected`: Tablet rejects incoming call
+    - `call_ended`: Either side ends the call
+    - `webrtc_offer`: WebRTC offer with SDP
+    - `webrtc_answer`: WebRTC answer with SDP
+    - `ice_candidate`: ICE candidate for connection establishment
+  - **Code Quality** (TDD, SOLID, Clean Code, DI):
+    - **Single Responsibility**: Separate VideoCall context for business logic
+    - **Dependency Injection**: Channel and WebRTC state passed via assigns
+    - **Clean Code**: Clear state machine for call lifecycle
+    - **Test Coverage**: Tests for call initiation, acceptance, rejection, and cleanup
+    - **Error Handling**: Graceful handling of permission denials, connection failures
+  - **User Experience**:
+    - Simple one-button call initiation for family members
+    - Large, clear buttons for elderly users on tablet
+    - Visual feedback for all call states
+    - Automatic call cleanup on disconnect
+    - Full-screen video for immersive experience
+  - **Testing**: WebRTC signaling tests, channel message tests, LiveView integration tests
+  - **Status**: ✅ Completed - Full video calling implemented
 
 ---
 

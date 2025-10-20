@@ -36,7 +36,9 @@ defmodule TechShyWeb.TechShyMessagesLive do
               current_index: current_index,
               current_chunk: 0,
               active_tab: :messages,
-              chunk_size: 200  # Default until JavaScript calculates it
+              chunk_size: 200,  # Default until JavaScript calculates it
+              call_state: :idle,
+              incoming_call: false
             )
             |> update_current_message()
 
@@ -132,6 +134,51 @@ defmodule TechShyWeb.TechShyMessagesLive do
   end
 
   @impl true
+  def handle_event("start_video_call", _params, socket) do
+    socket =
+      socket
+      |> assign(call_state: :calling)
+      |> push_event("start_call", %{})
+
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_event("accept_call", _params, socket) do
+    socket =
+      socket
+      |> assign(call_state: :connected, incoming_call: false)
+      |> push_event("accept_call", %{})
+
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_event("reject_call", _params, socket) do
+    socket =
+      socket
+      |> assign(call_state: :idle, incoming_call: false)
+      |> push_event("reject_call", %{})
+
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_event("end_video_call", _params, socket) do
+    socket =
+      socket
+      |> assign(call_state: :idle, incoming_call: false)
+      |> push_event("end_call", %{})
+
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_event("call_error", %{"error" => error}, socket) do
+    {:noreply, assign(socket, call_state: :idle, incoming_call: false) |> put_flash(:error, "Call error: #{error}")}
+  end
+
+  @impl true
   def handle_info(%{type: :new_message, message: message}, socket) do
     messages = socket.assigns.messages ++ [message]
     new_index = length(messages) - 1  # Move to the new message
@@ -195,6 +242,42 @@ defmodule TechShyWeb.TechShyMessagesLive do
       |> update_current_message()
 
     {:noreply, socket}
+  end
+
+  @impl true
+  def handle_info({:incoming_call, _payload}, socket) do
+    {:noreply, assign(socket, incoming_call: true)}
+  end
+
+  @impl true
+  def handle_info({:call_accepted, _payload}, socket) do
+    # Tablet initiated call was accepted
+    {:noreply, assign(socket, call_state: :connected)}
+  end
+
+  @impl true
+  def handle_info({:call_rejected, _payload}, socket) do
+    {:noreply, assign(socket, call_state: :idle) |> put_flash(:error, "Call was rejected")}
+  end
+
+  @impl true
+  def handle_info({:call_ended, _payload}, socket) do
+    {:noreply, assign(socket, call_state: :idle, incoming_call: false)}
+  end
+
+  @impl true
+  def handle_info({:call_connected, _payload}, socket) do
+    {:noreply, assign(socket, call_state: :connected)}
+  end
+
+  @impl true
+  def handle_info({:call_disconnected, _payload}, socket) do
+    {:noreply, assign(socket, call_state: :idle, incoming_call: false)}
+  end
+
+  @impl true
+  def handle_info({:call_error, %{error: error}}, socket) do
+    {:noreply, assign(socket, call_state: :idle, incoming_call: false) |> put_flash(:error, "Call error: #{error}")}
   end
 
   @impl true
@@ -311,32 +394,177 @@ defmodule TechShyWeb.TechShyMessagesLive do
           </div>
         </div>
       <% else %>
-        <!-- Video Call Tab Content (Placeholder) -->
-        <div class="flex-1 flex items-center justify-center p-4 overflow-hidden">
-          <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-4xl w-full text-center">
-            <div class="text-gray-400 mb-8">
-              <svg
-                class="w-32 h-32 mx-auto mb-6"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
-                />
-              </svg>
+        <!-- Video Call Tab Content -->
+        <div
+          class="flex-1 flex items-center justify-center p-4 overflow-hidden"
+          phx-hook="VideoCall"
+          id="video-call-container"
+          data-device-id={@device.id}
+          data-device-uuid={@device.uuid}
+          data-is-admin="false"
+        >
+          <%= if @incoming_call && @call_state == :idle do %>
+            <!-- Incoming Call Overlay -->
+            <div class="fixed inset-0 bg-black bg-opacity-90 z-50 flex items-center justify-center">
+              <div class="bg-white rounded-3xl shadow-2xl p-12 max-w-2xl w-full text-center">
+                <div class="text-blue-600 mb-8">
+                  <svg
+                    class="w-40 h-40 mx-auto mb-6 animate-pulse"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
+                    />
+                  </svg>
+                </div>
+                <h3 class="text-6xl font-bold text-gray-800 mb-4">Incoming Call</h3>
+                <p class="text-3xl text-gray-600 mb-12">Your family is calling you</p>
+
+                <div class="flex gap-8 justify-center">
+                  <button
+                    phx-click="reject_call"
+                    class="bg-red-600 hover:bg-red-700 text-white font-bold text-3xl py-8 px-16 rounded-2xl transition-colors shadow-xl"
+                  >
+                    <div class="flex items-center gap-4">
+                      <svg class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          d="M6 18L18 6M6 6l12 12"
+                        />
+                      </svg>
+                      <span>Reject</span>
+                    </div>
+                  </button>
+
+                  <button
+                    phx-click="accept_call"
+                    class="bg-green-600 hover:bg-green-700 text-white font-bold text-3xl py-8 px-16 rounded-2xl transition-colors shadow-xl"
+                  >
+                    <div class="flex items-center gap-4">
+                      <svg class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          d="M5 13l4 4L19 7"
+                        />
+                      </svg>
+                      <span>Accept</span>
+                    </div>
+                  </button>
+                </div>
+              </div>
             </div>
-            <h3 class="text-4xl font-bold text-gray-700 mb-4">Video Call</h3>
-            <p class="text-2xl text-gray-600 mb-8">Video calling will be available soon!</p>
-            <div class="bg-blue-50 border-2 border-blue-200 rounded-xl p-6">
-              <p class="text-xl text-gray-700">
-                You'll be able to make video calls with your family members from this screen.
-              </p>
+          <% end %>
+
+          <%= if @call_state != :idle do %>
+            <!-- Active Call - Full Screen Video -->
+            <div class="fixed inset-0 bg-black z-40">
+              <!-- Remote Video (Full Screen) -->
+              <video
+                id="remote-video"
+                autoplay
+                playsinline
+                class="w-full h-full object-cover"
+              ></video>
+
+              <!-- Local Video (Picture-in-Picture) -->
+              <div class="absolute top-8 right-8 w-72 h-54 bg-gray-800 rounded-2xl overflow-hidden shadow-2xl border-4 border-white">
+                <video
+                  id="local-video"
+                  autoplay
+                  playsinline
+                  muted
+                  class="w-full h-full object-cover"
+                ></video>
+              </div>
+
+              <!-- Call Status Indicator -->
+              <div class="absolute top-8 left-8 bg-black bg-opacity-70 text-white px-6 py-3 rounded-xl">
+                <%= case @call_state do %>
+                  <% :calling -> %>
+                    <div class="flex items-center gap-3">
+                      <div class="w-4 h-4 bg-yellow-500 rounded-full animate-pulse"></div>
+                      <span class="text-2xl">Calling...</span>
+                    </div>
+                  <% :connected -> %>
+                    <div class="flex items-center gap-3">
+                      <div class="w-4 h-4 bg-green-500 rounded-full"></div>
+                      <span class="text-2xl">Connected</span>
+                    </div>
+                  <% _ -> %>
+                    <span class="text-2xl">Idle</span>
+                <% end %>
+              </div>
+
+              <!-- End Call Button (Large and Accessible) -->
+              <div class="absolute bottom-12 left-1/2 transform -translate-x-1/2">
+                <button
+                  phx-click="end_video_call"
+                  class="bg-red-600 hover:bg-red-700 text-white font-bold text-3xl py-8 px-16 rounded-full transition-colors shadow-2xl"
+                >
+                  <div class="flex items-center gap-4">
+                    <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M6 18L18 6M6 6l12 12"
+                      />
+                    </svg>
+                    <span>End Call</span>
+                  </div>
+                </button>
+              </div>
             </div>
-          </div>
+          <% else %>
+            <!-- Idle State - Show Call Button -->
+            <%= if !@incoming_call do %>
+              <div class="bg-white rounded-3xl shadow-2xl p-12 max-w-4xl w-full text-center">
+                <div class="text-gray-400 mb-10">
+                  <svg
+                    class="w-40 h-40 mx-auto mb-8"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
+                    />
+                  </svg>
+                </div>
+                <h3 class="text-6xl font-bold text-gray-700 mb-6">Video Call</h3>
+                <p class="text-3xl text-gray-600 mb-12">Call your family</p>
+
+                <button
+                  phx-click="start_video_call"
+                  class="bg-green-600 hover:bg-green-700 text-white font-bold text-4xl py-10 px-20 rounded-2xl transition-colors shadow-2xl"
+                >
+                  <div class="flex items-center gap-6">
+                    <svg class="w-14 h-14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
+                      />
+                    </svg>
+                    <span>Call Family</span>
+                  </div>
+                </button>
+              </div>
+            <% end %>
+          <% end %>
         </div>
       <% end %>
     </div>
