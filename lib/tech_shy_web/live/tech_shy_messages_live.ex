@@ -1,5 +1,6 @@
 defmodule TechShyWeb.TechShyMessagesLive do
   use TechShyWeb, :live_view
+  import TechShyWeb.Gettext
 
   alias TechShy.Devices
   alias TechShy.Messages
@@ -15,6 +16,9 @@ defmodule TechShyWeb.TechShyMessagesLive do
 
       device ->
         if device.paired_at do
+          # Set locale based on device language
+          Gettext.put_locale(TechShyWeb.Gettext, device.language || "en")
+
           # Load messages and subscribe to updates
           messages = Messages.list_device_messages(device)
 
@@ -38,7 +42,8 @@ defmodule TechShyWeb.TechShyMessagesLive do
               active_tab: :messages,
               chunk_size: 200,  # Default until JavaScript calculates it
               call_state: :idle,
-              incoming_call: false
+              incoming_call: false,
+              locale: device.language || "en"
             )
             |> update_current_message()
 
@@ -294,6 +299,21 @@ defmodule TechShyWeb.TechShyMessagesLive do
   end
 
   @impl true
+  def handle_info(%{type: :language_changed, device: updated_device, language: language}, socket) do
+    # Update locale and device when language changes
+    Gettext.put_locale(TechShyWeb.Gettext, language)
+    
+    # Update device in socket to persist the language change
+    socket = assign(socket, device: updated_device, locale: language)
+    
+    # Force a full page reload to re-render with new locale
+    # This is necessary because gettext translations are compiled into the template
+    socket = push_navigate(socket, to: ~p"/tech-shy/messages")
+    
+    {:noreply, socket}
+  end
+
+  @impl true
   def handle_info(_msg, socket) do
     # Ignore other PubSub messages
     {:noreply, socket}
@@ -324,7 +344,7 @@ defmodule TechShyWeb.TechShyMessagesLive do
               )
             ]}
           >
-            <span>Messages</span>
+            <span><%= gettext("tab_messages") %></span>
             <%= if @total_messages > 0 do %>
               <span class="text-lg opacity-90">(<%= @current_index + 1 %> of <%= @total_messages %>)</span>
             <% end %>
@@ -340,7 +360,7 @@ defmodule TechShyWeb.TechShyMessagesLive do
               )
             ]}
           >
-            Video Call
+            <%= gettext("tab_video_call") %>
           </button>
         </div>
       </div>
@@ -380,8 +400,7 @@ defmodule TechShyWeb.TechShyMessagesLive do
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"></path>
               </svg>
             </div>
-            <p class="text-2xl text-gray-600">No messages yet</p>
-            <p class="text-xl text-gray-500 mt-4">Messages will appear here when they are sent</p>
+            <p class="text-2xl text-gray-600"><%= gettext("no_messages_yet") %></p>
           </div>
           <% end %>
         </div>
@@ -394,7 +413,7 @@ defmodule TechShyWeb.TechShyMessagesLive do
               disabled={@total_messages == 0 || (@current_index == 0 && @current_chunk == 0)}
               class="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold py-6 px-6 rounded-xl text-2xl transition-colors shadow-lg"
             >
-              ← Previous
+              ← <%= gettext("button_previous") %>
             </button>
 
             <button
@@ -402,7 +421,7 @@ defmodule TechShyWeb.TechShyMessagesLive do
               disabled={@total_messages == 0 || is_at_last_chunk(@current_message, @current_index, @current_chunk, @total_messages, @chunk_size)}
               class="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold py-6 px-6 rounded-xl text-2xl transition-colors shadow-lg"
             >
-              Next →
+              <%= gettext("button_next") %> →
             </button>
           </div>
         </div>
@@ -435,8 +454,8 @@ defmodule TechShyWeb.TechShyMessagesLive do
                     />
                   </svg>
                 </div>
-                <h3 class="text-6xl font-bold text-gray-800 mb-4">Incoming Call</h3>
-                <p class="text-3xl text-gray-600 mb-12">Your family is calling you</p>
+                <h3 class="text-6xl font-bold text-gray-800 mb-4"><%= gettext("incoming_call") %></h3>
+                <p class="text-3xl text-gray-600 mb-12"><%= gettext("family_is_calling") %></p>
 
                 <div class="flex gap-8 justify-center">
                   <button
@@ -452,7 +471,7 @@ defmodule TechShyWeb.TechShyMessagesLive do
                           d="M6 18L18 6M6 6l12 12"
                         />
                       </svg>
-                      <span>Reject</span>
+                      <span><%= gettext("button_reject") %></span>
                     </div>
                   </button>
 
@@ -469,7 +488,7 @@ defmodule TechShyWeb.TechShyMessagesLive do
                           d="M5 13l4 4L19 7"
                         />
                       </svg>
-                      <span>Accept</span>
+                      <span><%= gettext("button_accept") %></span>
                     </div>
                   </button>
                 </div>
@@ -507,15 +526,15 @@ defmodule TechShyWeb.TechShyMessagesLive do
                   <% :calling -> %>
                     <div class="flex items-center gap-3">
                       <div class="w-4 h-4 bg-yellow-500 rounded-full animate-pulse"></div>
-                      <span class="text-2xl">Calling...</span>
+                      <span class="text-2xl"><%= gettext("call_status_calling") %></span>
                     </div>
                   <% :connected -> %>
                     <div class="flex items-center gap-3">
                       <div class="w-4 h-4 bg-green-500 rounded-full"></div>
-                      <span class="text-2xl">Connected</span>
+                      <span class="text-2xl"><%= gettext("call_status_connected") %></span>
                     </div>
                   <% _ -> %>
-                    <span class="text-2xl">Idle</span>
+                    <span class="text-2xl"><%= gettext("call_status_idle") %></span>
                 <% end %>
               </div>
 
@@ -534,7 +553,7 @@ defmodule TechShyWeb.TechShyMessagesLive do
                         d="M6 18L18 6M6 6l12 12"
                       />
                     </svg>
-                    <span>End Call</span>
+                    <span><%= gettext("button_end_call") %></span>
                   </div>
                 </button>
               </div>
@@ -558,8 +577,8 @@ defmodule TechShyWeb.TechShyMessagesLive do
                     />
                   </svg>
                 </div>
-                <h3 class="text-6xl font-bold text-gray-700 mb-6">Video Call</h3>
-                <p class="text-3xl text-gray-600 mb-12">Call your family</p>
+                <h3 class="text-6xl font-bold text-gray-700 mb-6"><%= gettext("tab_video_call") %></h3>
+                <p class="text-3xl text-gray-600 mb-12"><%= gettext("call_your_family") %></p>
 
                 <button
                   phx-click="start_video_call"
@@ -574,7 +593,7 @@ defmodule TechShyWeb.TechShyMessagesLive do
                         d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
                       />
                     </svg>
-                    <span>Call Family</span>
+                    <span><%= gettext("button_call_family") %></span>
                   </div>
                 </button>
               </div>

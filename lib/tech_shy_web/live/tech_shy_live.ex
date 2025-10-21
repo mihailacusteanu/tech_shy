@@ -41,10 +41,11 @@ defmodule TechShyWeb.TechShyLive do
   end
 
   @impl true
-  def handle_info(%{type: :language_changed, language: language}, socket) do
-    # Update locale when language changes
+  def handle_info(%{type: :language_changed, device: updated_device, language: language}, socket) do
+    # Update locale and device when language changes
     Gettext.put_locale(TechShyWeb.Gettext, language)
-    {:noreply, assign(socket, locale: language)}
+    # Update device in socket to persist the language change
+    {:noreply, assign(socket, device: updated_device, locale: language)}
   end
 
   @impl true
