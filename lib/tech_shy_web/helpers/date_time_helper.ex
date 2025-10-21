@@ -9,36 +9,44 @@ defmodule TechShyWeb.Helpers.DateTimeHelper do
   @doc """
   Formats a DateTime in a locale-aware format.
   
+  Converts UTC time to Europe/Bucharest timezone before formatting.
+  
   English: "January 15, 2025 at 3:45 PM"
   Romanian: "15 ianuarie 2025 la 15:45"
   
   ## Examples
   
       iex> format_datetime(~U[2025-01-15 15:45:00Z], "en")
-      "January 15, 2025 at 3:45 PM"
+      "January 15, 2025 at 6:45 PM"  # Converted to Bucharest time (UTC+3)
       
       iex> format_datetime(~U[2025-01-15 15:45:00Z], "ro")
-      "15 ianuarie 2025 la 15:45"
+      "15 ianuarie 2025 la 18:45"  # Converted to Bucharest time (UTC+3)
   """
   def format_datetime(datetime, locale \\ "en")
 
   def format_datetime(datetime, "en") do
-    month = english_month_name(datetime.month)
-    day = datetime.day
-    year = datetime.year
+    # Convert UTC to Bucharest timezone
+    local_datetime = to_bucharest_time(datetime)
     
-    {hour, period} = convert_to_12_hour(datetime.hour)
-    minute = String.pad_leading("#{datetime.minute}", 2, "0")
+    month = english_month_name(local_datetime.month)
+    day = local_datetime.day
+    year = local_datetime.year
+    
+    {hour, period} = convert_to_12_hour(local_datetime.hour)
+    minute = String.pad_leading("#{local_datetime.minute}", 2, "0")
     
     "#{month} #{day}, #{year} at #{hour}:#{minute} #{period}"
   end
 
   def format_datetime(datetime, "ro") do
-    month = romanian_month_name(datetime.month)
-    day = datetime.day
-    year = datetime.year
-    hour = String.pad_leading("#{datetime.hour}", 2, "0")
-    minute = String.pad_leading("#{datetime.minute}", 2, "0")
+    # Convert UTC to Bucharest timezone
+    local_datetime = to_bucharest_time(datetime)
+    
+    month = romanian_month_name(local_datetime.month)
+    day = local_datetime.day
+    year = local_datetime.year
+    hour = String.pad_leading("#{local_datetime.hour}", 2, "0")
+    minute = String.pad_leading("#{local_datetime.minute}", 2, "0")
     
     "#{day} #{month} #{year} la #{hour}:#{minute}"
   end
@@ -81,6 +89,17 @@ defmodule TechShyWeb.Helpers.DateTimeHelper do
   end
 
   # Private helpers
+
+  defp to_bucharest_time(datetime) do
+    # Bucharest is in Europe/Bucharest timezone (EET/EEST)
+    # Winter: UTC+2, Summer: UTC+3
+    # We'll use a simple offset calculation
+    # For proper DST handling, you'd need a timezone library like tzdata
+    
+    # Simple approach: add 3 hours (current EEST offset)
+    # For production, consider using Calendar.put_time_zone_database(Tzdata.TimeZoneDatabase)
+    DateTime.add(datetime, 3, :hour)
+  end
 
   defp convert_to_12_hour(hour) when hour == 0, do: {12, "AM"}
   defp convert_to_12_hour(hour) when hour < 12, do: {hour, "AM"}

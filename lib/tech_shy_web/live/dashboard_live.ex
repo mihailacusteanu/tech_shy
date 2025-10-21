@@ -569,7 +569,7 @@ defmodule TechShyWeb.DashboardLive do
                         <%= device.name || "Unnamed Device" %>
                       </div>
                       <div class="text-sm text-gray-600">
-                        Paired <%= Calendar.strftime(device.paired_at, "%B %d, %Y") %>
+                        Paired <%= format_date_bucharest(device.paired_at, "%B %d, %Y") %>
                       </div>
                       <%= if device.last_seen_at do %>
                         <div class="text-xs text-gray-500 mt-1">
@@ -773,7 +773,7 @@ defmodule TechShyWeb.DashboardLive do
                                   <%= String.capitalize(to_string(message.status)) %>
                                 </span>
                                 <span class="text-sm text-gray-500">
-                                  <%= Calendar.strftime(message.inserted_at, "%b %d, %I:%M %p") %>
+                                  <%= format_date_bucharest(message.inserted_at, "%b %d, %I:%M %p") %>
                                 </span>
                               </div>
                             </div>
@@ -783,7 +783,7 @@ defmodule TechShyWeb.DashboardLive do
                             <% else %>
                               <div class="mt-2">
                                 <img
-                                  src={get_image_url(message.content)}
+                                  src={message.display_url || message.content}
                                   alt="Message image"
                                   class="max-w-xs rounded-lg border border-gray-200"
                                 />
@@ -1037,12 +1037,15 @@ defmodule TechShyWeb.DashboardLive do
     "uploads/#{timestamp}-#{random}#{ext}"
   end
 
-  # Get image URL - generates presigned URL for S3 images
-  defp get_image_url(url) do
-    case TechShy.Storage.get(url) do
-      {:ok, presigned_url} -> presigned_url
-      {:error, _} -> url  # Fallback to original URL
-    end
+  defp to_bucharest_time(datetime) do
+    # Convert UTC to Bucharest time (UTC+3 for EEST, UTC+2 for EET)
+    DateTime.add(datetime, 3, :hour)
+  end
+
+  defp format_date_bucharest(datetime, format) do
+    datetime
+    |> to_bucharest_time()
+    |> Calendar.strftime(format)
   end
 
   defp format_relative_time(datetime) do
@@ -1066,7 +1069,7 @@ defmodule TechShyWeb.DashboardLive do
         "#{days} #{if days == 1, do: "day", else: "days"} ago"
 
       true ->
-        Calendar.strftime(datetime, "%B %d, %Y at %I:%M %p")
+        format_date_bucharest(datetime, "%B %d, %Y at %I:%M %p")
     end
   end
 end

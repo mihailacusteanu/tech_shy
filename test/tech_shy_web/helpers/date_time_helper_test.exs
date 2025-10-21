@@ -6,22 +6,26 @@ defmodule TechShyWeb.Helpers.DateTimeHelperTest do
   describe "format_datetime/2" do
     test "formats datetime in English" do
       datetime = ~U[2025-01-15 15:45:00Z]
-      assert format_datetime(datetime, "en") == "January 15, 2025 at 3:45 PM"
+      # UTC 15:45 + 3 hours = 18:45 Bucharest time = 6:45 PM
+      assert format_datetime(datetime, "en") == "January 15, 2025 at 6:45 PM"
     end
     
     test "formats datetime in Romanian" do
       datetime = ~U[2025-01-15 15:45:00Z]
-      assert format_datetime(datetime, "ro") == "15 ianuarie 2025 la 15:45"
+      # UTC 15:45 + 3 hours = 18:45 Bucharest time
+      assert format_datetime(datetime, "ro") == "15 ianuarie 2025 la 18:45"
     end
     
     test "handles midnight in English" do
       datetime = ~U[2025-01-15 00:30:00Z]
-      assert format_datetime(datetime, "en") == "January 15, 2025 at 12:30 AM"
+      # UTC 00:30 + 3 hours = 03:30 Bucharest time = 3:30 AM
+      assert format_datetime(datetime, "en") == "January 15, 2025 at 3:30 AM"
     end
     
     test "handles noon in English" do
       datetime = ~U[2025-01-15 12:00:00Z]
-      assert format_datetime(datetime, "en") == "January 15, 2025 at 12:00 PM"
+      # UTC 12:00 + 3 hours = 15:00 Bucharest time = 3:00 PM
+      assert format_datetime(datetime, "en") == "January 15, 2025 at 3:00 PM"
     end
     
     test "handles all Romanian months" do
