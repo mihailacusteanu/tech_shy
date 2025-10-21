@@ -15,6 +15,7 @@ kill_signal = 'SIGTERM'
 [env]
   PHX_HOST = 'tech-shy.fly.dev'
   PORT = '8080'
+  TZ = 'Europe/Bucharest'
 
 [http_service]
   internal_port = 8080

@@ -82,9 +82,8 @@ ENV LANG=en_US.UTF-8
 ENV LANGUAGE=en_US:en
 ENV LC_ALL=en_US.UTF-8
 
-# Set timezone to Europe/Bucharest
-ENV TZ=Europe/Bucharest
-RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+# Timezone will be set via TZ environment variable from fly.toml or fly secrets
+# The tzdata package allows the system to use the TZ env var
 
 WORKDIR "/app"
 RUN chown nobody /app
