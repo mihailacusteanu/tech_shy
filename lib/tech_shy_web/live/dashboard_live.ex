@@ -134,16 +134,22 @@ defmodule TechShyWeb.DashboardLive do
   end
 
   @impl true
-  def handle_event("select_device", %{"device_id" => device_id}, socket) do
-    device_id = String.to_integer(device_id)
+  def handle_event("select_device", params, socket) do
+    # The parameter comes as "device-id" (with hyphen) from phx-value-device-id
+    device_id_str = params["device-id"] || params["device_id"]
+    device_id = String.to_integer(device_id_str)
     selected_device = Enum.find(socket.assigns.devices, &(&1.id == device_id))
 
-    socket =
-      socket
-      |> assign(selected_device: selected_device, messages_page: 1)
-      |> load_messages()
+    if selected_device do
+      socket =
+        socket
+        |> assign(selected_device: selected_device, messages_page: 1)
+        |> load_messages()
 
-    {:noreply, socket}
+      {:noreply, socket}
+    else
+      {:noreply, put_flash(socket, :error, "Device not found")}
+    end
   end
 
   @impl true
