@@ -108,6 +108,14 @@ Hooks.CacheImage = {
 
     if (!imageUrl) return
 
+    // Skip caching for S3 presigned URLs (they change every time due to auth params)
+    // Just load them directly for better performance
+    if (imageUrl.includes('X-Amz-') || imageUrl.includes('fly.storage.tigris.dev')) {
+      console.log('[CacheImage] S3 presigned URL detected, loading directly:', imageUrl)
+      img.src = imageUrl
+      return
+    }
+
     // Check if Cache API is supported
     if (!('caches' in window)) {
       console.log('[CacheImage] Cache API not supported, using direct load')
