@@ -396,7 +396,7 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
     - Automatic call cleanup on disconnect
     - Full-screen video for immersive experience
   - **Testing**: WebRTC signaling tests, channel message tests, LiveView integration tests
-  - **Status**: 🔧 Implemented with known issues
+  - **Status**: ✅ Fully implemented and working - all known issues resolved!
 
 ### **Phase 3.1 — Video Call Bug Fixes**
 - [x] **Bug: Tablet cannot initiate calls to admin**
@@ -408,17 +408,40 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
   - **Fixed**: Admin can now receive and respond to calls from tablet
   - Result: Bidirectional calling - both admin and tablet can initiate calls ✅
 
+- [x] **Bug: Calls going to wrong device**
+  - Issue: Selecting device in dashboard didn't update WebRTC channel
+  - User reported: Selected phone, but incognito tab received the call
+  - Root cause: Hook reads device ID once during mount, doesn't update when selection changes
+  - **Fixed**: Added updated() lifecycle hook to detect device selection changes
+  - **Fixed**: Reconnect to new device's channel when selection changes
+  - **Fixed**: Extract setupChannelListeners() for DRY principle
+  - Result: Calls now go to the correct selected device ✅
+
 - [x] **Bug: No audio during video calls**
-  - Issue: Video feed works but no audio is heard on either side
-  - Root cause: iOS Safari blocks audio playback until user interaction
-  - **Testing revealed**: Audio works laptop-to-laptop, fails laptop-to-phone
-  - **Fixed**: Explicitly call .play() on remote video element
-  - **Fixed**: Set remoteVideo.muted = false and remoteVideo.volume = 1.0
-  - **Fixed**: Add playsinline and webkit-playsinline attributes for iOS
-  - **Fixed**: Create and resume AudioContext for iOS Safari audio unlock
-  - **Fixed**: Async playAudio() function to properly sequence AudioContext resume and video.play()
-  - **Fixed**: Proper error handling with detailed logging
-  - Result: Audio works on desktop browsers, iOS Safari fix implemented ✅
+  - Issue: Video works but no audio heard on either side
+  - **Systematic debugging process:**
+    - Tested laptop-to-laptop: Audio works ✅
+    - Tested laptop-to-phone: Audio fails ❌
+    - Identified: Mobile browser audio autoplay restrictions
+    - Tested device→admin vs admin→device: Only device→admin worked
+    - User's brilliant test: Same hardware, different modes (admin vs device)
+    - Found: Video element timing issue - elements didn't exist during AudioContext unlock
+  - **Root causes:**
+    1. Mobile browsers require AudioContext created during user interaction
+    2. Video elements must exist in DOM when remote tracks arrive
+    3. call_state wasn't set immediately, delaying video element rendering
+  - **Fixes implemented:**
+    - Add AudioContext creation to startCall() during "Call Family" click
+    - Add AudioContext creation to acceptCall() during "Accept" click
+    - Set call_state: :calling immediately when accepting (not waiting for connection)
+    - Add webkit-playsinline and x5-playsinline attributes for mobile
+    - Proper async/await sequencing for AudioContext resume
+  - **Final result:**
+    - ✅ Device → Admin: Audio works
+    - ✅ Admin → Device: Audio works
+    - ✅ Desktop browsers: Audio works
+    - ✅ Mobile browsers (Chrome/Safari): Audio works
+    - ✅ Both directions fully functional
 
 ---
 
