@@ -111,9 +111,10 @@ defmodule TechShyWeb.DashboardLive do
   end
 
   @impl true
-  def handle_event("update_device_language", %{"device-id" => device_id, "language" => language}, socket) do
-    device_id = String.to_integer(device_id)
+  def handle_event("update_device_language", params, socket) do
+    device_id = String.to_integer(params["device_id"])
     device = Enum.find(socket.assigns.devices, &(&1.id == device_id))
+    language = params["language"]
 
     case Devices.update_language(device, language) do
       {:ok, _updated_device} ->
@@ -133,7 +134,7 @@ defmodule TechShyWeb.DashboardLive do
   end
 
   @impl true
-  def handle_event("select_device", %{"device-id" => device_id}, socket) do
+  def handle_event("select_device", %{"device_id" => device_id}, socket) do
     device_id = String.to_integer(device_id)
     selected_device = Enum.find(socket.assigns.devices, &(&1.id == device_id))
 
@@ -573,17 +574,18 @@ defmodule TechShyWeb.DashboardLive do
                       <label class="block text-xs font-medium text-gray-600 mb-1">
                         Language
                       </label>
-                      <select
-                        phx-change="update_device_language"
-                        phx-value-device-id={device.id}
-                        name="language"
-                        class="w-full px-2 py-1 text-sm text-gray-900 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
-                      >
-                        <option value="en" selected={device.language == "en"}>English</option>
-                        <option value="ro" selected={device.language == "ro"}>
-                          Romanian (Română)
-                        </option>
-                      </select>
+                      <form phx-change="update_device_language">
+                        <input type="hidden" name="device_id" value={device.id} />
+                        <select
+                          name="language"
+                          class="w-full px-2 py-1 text-sm text-gray-900 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
+                        >
+                          <option value="en" selected={device.language == "en"}>English</option>
+                          <option value="ro" selected={device.language == "ro"}>
+                            Romanian (Română)
+                          </option>
+                        </select>
+                      </form>
                     </div>
                   </div>
                 <% end %>
