@@ -59,45 +59,76 @@ defmodule TechShyWeb.DashboardLive do
   end
 
   @impl true
-  def handle_event("pair_device", %{"pairing_code" => code, "device_name" => name}, socket) do
+  def handle_event("pair_device", %{"pairing_code" => code, "device_name" => name, "language" => language}, socket) do
     case Devices.find_by_code(code) do
       nil ->
         {:noreply, assign(socket, pairing_error: "Invalid pairing code")}
 
       device ->
-        case Devices.pair_device(device, socket.assigns.current_user, name) do
-          {:ok, paired_device} ->
-            # Subscribe to the newly paired device
-            Phoenix.PubSub.subscribe(TechShy.PubSub, "device:#{paired_device.id}")
+        # Set language first, then pair
+        language_result = if language && language != "", do: Devices.update_language(device, language), else: {:ok, device}
 
-            # Broadcast pairing event
-            Phoenix.PubSub.broadcast(
-              TechShy.PubSub,
-              "device:#{paired_device.id}",
-              %{type: :paired}
-            )
+        case language_result do
+          {:ok, device_with_language} ->
+            case Devices.pair_device(device_with_language, socket.assigns.current_user, name) do
+              {:ok, paired_device} ->
+                # Subscribe to the newly paired device
+                Phoenix.PubSub.subscribe(TechShy.PubSub, "device:#{paired_device.id}")
 
-            devices = Devices.list_user_devices(socket.assigns.current_user)
+                # Broadcast pairing event
+                Phoenix.PubSub.broadcast(
+                  TechShy.PubSub,
+                  "device:#{paired_device.id}",
+                  %{type: :paired}
+                )
 
-            socket =
-              socket
-              |> assign(
-                devices: devices,
-                selected_device: paired_device,
-                pairing_code: "",
-                device_name: "",
-                pairing_error: nil
-              )
-              |> put_flash(:info, "Device paired successfully!")
+                devices = Devices.list_user_devices(socket.assigns.current_user)
 
-            {:noreply, socket}
+                socket =
+                  socket
+                  |> assign(
+                    devices: devices,
+                    selected_device: paired_device,
+                    pairing_code: "",
+                    device_name: "",
+                    pairing_error: nil
+                  )
+                  |> put_flash(:info, "Device paired successfully!")
 
-          {:error, :already_paired} ->
-            {:noreply, assign(socket, pairing_error: "This device is already paired to another account")}
+                {:noreply, socket}
+
+              {:error, :already_paired} ->
+                {:noreply, assign(socket, pairing_error: "This device is already paired to another account")}
+
+              {:error, _} ->
+                {:noreply, assign(socket, pairing_error: "Failed to pair device")}
+            end
 
           {:error, _} ->
-            {:noreply, assign(socket, pairing_error: "Failed to pair device")}
+            {:noreply, assign(socket, pairing_error: "Invalid language selection")}
         end
+    end
+  end
+
+  @impl true
+  def handle_event("update_device_language", %{"device-id" => device_id, "language" => language}, socket) do
+    device_id = String.to_integer(device_id)
+    device = Enum.find(socket.assigns.devices, &(&1.id == device_id))
+
+    case Devices.update_language(device, language) do
+      {:ok, _updated_device} ->
+        # Refresh devices list
+        devices = Devices.list_user_devices(socket.assigns.current_user)
+
+        socket =
+          socket
+          |> assign(devices: devices)
+          |> put_flash(:info, "Device language updated successfully!")
+
+        {:noreply, socket}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "Failed to update device language")}
     end
   end
 
@@ -472,6 +503,19 @@ defmodule TechShyWeb.DashboardLive do
                 />
               </div>
 
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">
+                  Device Language
+                </label>
+                <select
+                  name="language"
+                  class="w-full px-4 py-3 text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
+                >
+                  <option value="en">English</option>
+                  <option value="ro">Romanian (Română)</option>
+                </select>
+              </div>
+
               <%= if @pairing_error do %>
                 <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
                   <%= @pairing_error %>
@@ -498,29 +542,50 @@ defmodule TechShyWeb.DashboardLive do
             <% else %>
               <div class="space-y-3">
                 <%= for device <- @devices do %>
-                  <button
-                    phx-click="select_device"
-                    phx-value-device-id={device.id}
+                  <div
                     class={[
-                      "w-full text-left px-4 py-3 rounded-lg border-2 transition-colors",
+                      "w-full px-4 py-3 rounded-lg border-2 transition-colors",
                       if(@selected_device && @selected_device.id == device.id,
                         do: "border-blue-600 bg-blue-50",
-                        else: "border-gray-200 hover:border-blue-300"
+                        else: "border-gray-200"
                       )
                     ]}
                   >
-                    <div class="font-semibold text-lg text-gray-900">
-                      <%= device.name || "Unnamed Device" %>
-                    </div>
-                    <div class="text-sm text-gray-600">
-                      Paired <%= Calendar.strftime(device.paired_at, "%B %d, %Y") %>
-                    </div>
-                    <%= if device.last_seen_at do %>
-                      <div class="text-xs text-gray-500 mt-1">
-                        Last seen <%= format_relative_time(device.last_seen_at) %>
+                    <button
+                      phx-click="select_device"
+                      phx-value-device-id={device.id}
+                      class="w-full text-left"
+                    >
+                      <div class="font-semibold text-lg text-gray-900">
+                        <%= device.name || "Unnamed Device" %>
                       </div>
-                    <% end %>
-                  </button>
+                      <div class="text-sm text-gray-600">
+                        Paired <%= Calendar.strftime(device.paired_at, "%B %d, %Y") %>
+                      </div>
+                      <%= if device.last_seen_at do %>
+                        <div class="text-xs text-gray-500 mt-1">
+                          Last seen <%= format_relative_time(device.last_seen_at) %>
+                        </div>
+                      <% end %>
+                    </button>
+
+                    <div class="mt-2 pt-2 border-t border-gray-200">
+                      <label class="block text-xs font-medium text-gray-600 mb-1">
+                        Language
+                      </label>
+                      <select
+                        phx-change="update_device_language"
+                        phx-value-device-id={device.id}
+                        name="language"
+                        class="w-full px-2 py-1 text-sm text-gray-900 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
+                      >
+                        <option value="en" selected={device.language == "en"}>English</option>
+                        <option value="ro" selected={device.language == "ro"}>
+                          Romanian (Română)
+                        </option>
+                      </select>
+                    </div>
+                  </div>
                 <% end %>
               </div>
             <% end %>
