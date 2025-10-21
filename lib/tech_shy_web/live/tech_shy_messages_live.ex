@@ -253,7 +253,8 @@ defmodule TechShyWeb.TechShyMessagesLive do
 
   @impl true
   def handle_info({:incoming_call, _payload}, socket) do
-    {:noreply, assign(socket, incoming_call: true)}
+    # Automatically switch to video call tab so user sees the incoming call
+    {:noreply, assign(socket, incoming_call: true, active_tab: :video_call)}
   end
 
   @impl true

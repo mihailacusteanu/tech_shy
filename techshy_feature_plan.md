@@ -443,6 +443,23 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
     - ✅ Mobile browsers (Chrome/Safari): Audio works
     - ✅ Both directions fully functional
 
+- [x] **Enhancement: Automatic tab switching for incoming calls**
+  - Issue: Users miss incoming calls when viewing Messages tab
+  - User feedback: "when I am not in the video tab and someone is calling I cannot see the call"
+  - **Implementation:**
+    - When `{:incoming_call, _}` event received, automatically switch to Video Call tab
+    - Admin dashboard: Set `active_dashboard_tab: :video_call` on incoming call
+    - Device tablet: Set `active_tab: :video_call` on incoming call
+    - User immediately sees incoming call overlay regardless of current tab
+  - **Code changes:**
+    - Modified `handle_info({:incoming_call, _})` in DashboardLive (line 365-368)
+    - Modified `handle_info({:incoming_call, _})` in TechShyMessagesLive (line 255-258)
+  - **Result:**
+    - ✅ Admin automatically switches to Video Call tab when device calls
+    - ✅ Device automatically switches to Video Call tab when admin calls
+    - ✅ No missed calls due to being on wrong tab
+    - ✅ Seamless UX for both elderly users and family members
+
 ---
 
 ### **Phase 4 — Device & Account Management**
