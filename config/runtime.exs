@@ -116,4 +116,34 @@ if config_env() == :prod do
   #     config :swoosh, :api_client, Swoosh.ApiClient.Req
   #
   # See https://hexdocs.pm/swoosh/Swoosh.html#module-installation for details.
+
+  # ## Storage configuration
+  #
+  # Configure S3-compatible storage (Tigris, AWS S3, etc.)
+  if bucket_name = System.get_env("BUCKET_NAME") do
+    # Helper to extract host from endpoint URL
+    parse_s3_host = fn
+      nil -> nil
+      url ->
+        url
+        |> String.replace(~r/^https?:\/\//, "")
+        |> String.replace(~r/\/$/, "")
+    end
+
+    config :tech_shy, :storage,
+      adapter: :s3,
+      bucket: bucket_name,
+      public_read: true
+
+    # ExAws configuration for Tigris/S3
+    config :ex_aws,
+      access_key_id: System.get_env("AWS_ACCESS_KEY_ID"),
+      secret_access_key: System.get_env("AWS_SECRET_ACCESS_KEY"),
+      region: System.get_env("AWS_REGION") || "auto"
+
+    config :ex_aws, :s3,
+      scheme: "https://",
+      host: parse_s3_host.(System.get_env("AWS_ENDPOINT_URL_S3")),
+      region: System.get_env("AWS_REGION") || "auto"
+  end
 end

@@ -2,75 +2,86 @@ defmodule TechShy.Storage.S3 do
   @moduledoc """
   S3-compatible storage adapter.
 
-  Supports AWS S3, MinIO, DigitalOcean Spaces, and other S3-compatible services.
-  Requires ex_aws and ex_aws_s3 packages.
+  Supports AWS S3, Tigris (Fly.io), MinIO, DigitalOcean Spaces, and other S3-compatible services.
   """
 
   @behaviour TechShy.Storage.Behaviour
 
-  # Note: To use this adapter, add to mix.exs:
-  # {:ex_aws, "~> 2.5"},
-  # {:ex_aws_s3, "~> 2.4"},
-  # {:sweet_xml, "~> 0.7"},
-  # {:hackney, "~> 1.18"}
+  require Logger
 
   @impl true
   def put(file_path, opts \\ []) do
-    _bucket = get_bucket()
-    _filename = Keyword.get(opts, :filename) || generate_filename(file_path)
-    _content_type = Keyword.get(opts, :content_type, guess_content_type(file_path))
+    bucket = get_bucket()
+    filename = Keyword.get(opts, :filename) || generate_filename(file_path)
+    content_type = Keyword.get(opts, :content_type, guess_content_type(file_path))
 
-    _file_binary = File.read!(file_path)
+    file_binary = File.read!(file_path)
 
-    # This will use ExAws.S3 when dependencies are added
-    # For now, return an error indicating S3 is not configured
-    case Application.get_env(:tech_shy, :storage)[:adapter] do
-      :s3 ->
-        # Placeholder for actual S3 upload
-        # ExAws.S3.put_object(bucket, filename, file_binary, content_type: content_type)
-        # |> ExAws.request()
-        # |> case do
-        #   {:ok, _} -> {:ok, build_url(bucket, filename)}
-        #   {:error, reason} -> {:error, reason}
-        # end
+    ExAws.S3.put_object(bucket, filename, file_binary,
+      content_type: content_type,
+      acl: :public_read
+    )
+    |> ExAws.request()
+    |> case do
+      {:ok, _} ->
+        url = build_url(bucket, filename)
+        Logger.info("Successfully uploaded file to S3: #{url}")
+        {:ok, url}
 
-        {:error, :s3_not_implemented}
-
-      _ ->
-        {:error, :s3_not_configured}
+      {:error, reason} ->
+        Logger.error("Failed to upload file to S3: #{inspect(reason)}")
+        {:error, reason}
     end
+  rescue
+    error ->
+      Logger.error("Exception uploading to S3: #{inspect(error)}")
+      {:error, error}
   end
 
   @impl true
   def get(key) do
-    _bucket = get_bucket()
-    # Extract filename from key
-    _filename = Path.basename(key)
+    # For public files, just return the URL
+    # For private files, generate a presigned URL
+    bucket = get_bucket()
+    filename = String.trim_leading(key, "/")
 
-    # Generate a signed URL (expires in 1 hour)
-    # config = ExAws.Config.new(:s3)
-    # {:ok, ExAws.S3.presigned_url(config, :get, bucket, filename, expires_in: 3600)}
-
-    {:error, :s3_not_implemented}
+    if get_config(:public_read, true) do
+      {:ok, build_url(bucket, filename)}
+    else
+      # Generate presigned URL (expires in 1 hour)
+      config = ExAws.Config.new(:s3)
+      
+      case ExAws.S3.presigned_url(config, :get, bucket, filename, expires_in: 3600) do
+        {:ok, url} -> {:ok, url}
+        error -> error
+      end
+    end
   end
 
   @impl true
   def delete(key) do
-    _bucket = get_bucket()
-    _filename = Path.basename(key)
+    bucket = get_bucket()
+    filename = String.trim_leading(key, "/")
 
-    # ExAws.S3.delete_object(bucket, filename)
-    # |> ExAws.request()
-    # |> case do
-    #   {:ok, _} -> :ok
-    #   {:error, reason} -> {:error, reason}
-    # end
+    ExAws.S3.delete_object(bucket, filename)
+    |> ExAws.request()
+    |> case do
+      {:ok, _} ->
+        Logger.info("Successfully deleted file from S3: #{filename}")
+        :ok
 
-    {:error, :s3_not_implemented}
+      {:error, reason} ->
+        Logger.error("Failed to delete file from S3: #{inspect(reason)}")
+        {:error, reason}
+    end
   end
 
   defp get_bucket do
     Application.get_env(:tech_shy, :storage)[:bucket] || raise "S3 bucket not configured"
+  end
+
+  defp get_config(key, default) do
+    Application.get_env(:tech_shy, :storage)[key] || default
   end
 
   defp generate_filename(original_path) do
@@ -91,9 +102,17 @@ defmodule TechShy.Storage.S3 do
     end
   end
 
-  # Placeholder for building public URLs
-  # defp build_url(bucket, filename) do
-  #   region = Application.get_env(:tech_shy, :storage)[:region] || "us-east-1"
-  #   "https://#{bucket}.s3.#{region}.amazonaws.com/#{filename}"
-  # end
+  defp build_url(bucket, filename) do
+    # For Tigris and other S3-compatible services, use the endpoint URL
+    endpoint = Application.get_env(:ex_aws, :s3)[:host]
+    
+    if endpoint do
+      # Custom endpoint (Tigris, MinIO, etc.)
+      "https://#{endpoint}/#{bucket}/#{filename}"
+    else
+      # Standard AWS S3
+      region = Application.get_env(:ex_aws, :s3)[:region] || "us-east-1"
+      "https://#{bucket}.s3.#{region}.amazonaws.com/#{filename}"
+    end
+  end
 end
