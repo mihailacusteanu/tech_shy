@@ -49,6 +49,9 @@ msgid "message_counter"
 msgstr "Message %{current} of %{total}"
 
 ## Video Call Tab
+msgid "call_your_family"
+msgstr "Call your family"
+
 msgid "button_call_family"
 msgstr "Call Family"
 
@@ -69,6 +72,9 @@ msgstr "Call ended"
 
 msgid "incoming_call"
 msgstr "Incoming Call"
+
+msgid "family_is_calling"
+msgstr "Your family is calling you"
 
 msgid "button_accept"
 msgstr "Accept"

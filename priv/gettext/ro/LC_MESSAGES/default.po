@@ -49,6 +49,9 @@ msgid "message_counter"
 msgstr "Mesajul %{current} din %{total}"
 
 ## Video Call Tab
+msgid "call_your_family"
+msgstr "Sună familia ta"
+
 msgid "button_call_family"
 msgstr "Sună Familia"
 
@@ -69,6 +72,9 @@ msgstr "Apel încheiat"
 
 msgid "incoming_call"
 msgstr "Apel Primit"
+
+msgid "family_is_calling"
+msgstr "Familia ta te sună"
 
 msgid "button_accept"
 msgstr "Acceptă"
