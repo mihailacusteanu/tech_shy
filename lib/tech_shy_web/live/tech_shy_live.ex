@@ -1,5 +1,6 @@
 defmodule TechShyWeb.TechShyLive do
   use TechShyWeb, :live_view
+  import TechShyWeb.Gettext
 
   alias TechShy.Devices
 
@@ -14,8 +15,11 @@ defmodule TechShyWeb.TechShyLive do
     # Update last seen
     {:ok, device} = Devices.update_last_seen(device)
 
+    # Set locale based on device language
+    Gettext.put_locale(TechShyWeb.Gettext, device.language || "en")
+
     # Store in socket assigns for persistence
-    socket = assign(socket, device_uuid: device_uuid, device_pairing_code: device.pairing_code)
+    socket = assign(socket, device_uuid: device_uuid, device_pairing_code: device.pairing_code, locale: device.language || "en")
 
     # Check if already paired
     if device.paired_at do
@@ -37,6 +41,13 @@ defmodule TechShyWeb.TechShyLive do
   end
 
   @impl true
+  def handle_info(%{type: :language_changed, language: language}, socket) do
+    # Update locale when language changes
+    Gettext.put_locale(TechShyWeb.Gettext, language)
+    {:noreply, assign(socket, locale: language)}
+  end
+
+  @impl true
   def handle_info(_msg, socket) do
     # Ignore other messages
     {:noreply, socket}
@@ -48,11 +59,11 @@ defmodule TechShyWeb.TechShyLive do
     <div class="min-h-screen flex flex-col items-center justify-center bg-gradient-to-b from-blue-50 to-blue-100 p-8" phx-hook="WakeLock" id="wake-lock-pairing">
       <div class="bg-white rounded-2xl shadow-2xl p-12 max-w-2xl w-full text-center">
         <h1 class="text-5xl font-bold text-gray-800 mb-8">
-          Device Pairing
+          <%= gettext("device_pairing") %>
         </h1>
 
         <p class="text-2xl text-gray-600 mb-12">
-          Enter this code in the Admin Dashboard to pair this device:
+          <%= gettext("pairing_instructions") %>
         </p>
 
         <div class="bg-blue-600 rounded-xl py-8 px-12 mb-12">
@@ -68,7 +79,7 @@ defmodule TechShyWeb.TechShyLive do
             </svg>
           </div>
           <p class="text-xl">
-            Waiting for pairing...
+            <%= gettext("waiting_for_pairing") %>
           </p>
         </div>
 
