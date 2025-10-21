@@ -471,11 +471,14 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
   - Use Phoenix rate limiting or implement custom throttling
   - Recommended: 100 messages per minute per channel
 
-- [ ] **Fix Socket Resource Leak in VideoCall Hook**
-  - VideoCall.updated() creates new Socket on every device change (line 781)
-  - Old sockets never explicitly disconnected
-  - Fix: Disconnect old socket before creating new one
-  - Add socket tracking to ensure cleanup
+- [x] **Fix Socket Resource Leak in VideoCall Hook** ✅
+  - ✅ Added `this.socket` property to track socket instance
+  - ✅ Socket properly disconnected in `updated()` before creating new one
+  - ✅ Socket disconnected in `destroyed()` lifecycle hook
+  - ✅ Prevents memory leaks when switching between devices
+  - ✅ Added logging for socket disconnect events
+  - ✅ Implementation: `assets/js/app.js:343,774-778,880-883`
+  - ✅ All 166 tests passing
 
 - [x] **Error Handling for String.to_integer/1** ✅
   - ✅ Added `parse_device_id/1` helper function using `Integer.parse/1`

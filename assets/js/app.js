@@ -340,6 +340,7 @@ Hooks.VideoCall = {
   mounted() {
     this.peerConnection = null
     this.channel = null
+    this.socket = null  // Track socket for cleanup
     this.localStream = null
     this.remoteStream = null
     this.pendingOffer = null  // Store offer until user accepts call
@@ -358,11 +359,11 @@ Hooks.VideoCall = {
       ? { current_user_id: currentUserId }
       : { device_uuid: deviceUuid }
 
-    const socket = new Socket("/socket", { params: socketParams })
-    socket.connect()
+    this.socket = new Socket("/socket", { params: socketParams })
+    this.socket.connect()
 
     // Join the video call channel for this device
-    this.channel = socket.channel(`video_call:${this.deviceId}`, {})
+    this.channel = this.socket.channel(`video_call:${this.deviceId}`, {})
 
     this.channel.join()
       .receive("ok", () => {
@@ -770,18 +771,24 @@ Hooks.VideoCall = {
         this.channel.leave()
       }
 
+      // Disconnect old socket to prevent resource leak
+      if (this.socket) {
+        this.socket.disconnect()
+        console.log("[VideoCall] 🔌 Disconnected old socket")
+      }
+
       // Update device ID
       this.deviceId = newDeviceId
 
-      // Create new channel for the new device
+      // Create new socket and channel for the new device
       const socketParams = this.isAdmin
         ? { current_user_id: this.el.dataset.userId }
         : { device_uuid: this.el.dataset.deviceUuid }
 
-      const socket = new Socket("/socket", { params: socketParams })
-      socket.connect()
+      this.socket = new Socket("/socket", { params: socketParams })
+      this.socket.connect()
 
-      this.channel = socket.channel(`video_call:${this.deviceId}`, {})
+      this.channel = this.socket.channel(`video_call:${this.deviceId}`, {})
       this.channel.join()
         .receive("ok", () => {
           console.log(`[VideoCall] ✅ Switched to device ${this.deviceId} channel`)
@@ -863,8 +870,16 @@ Hooks.VideoCall = {
 
   destroyed() {
     this.cleanup()
+
+    // Leave channel
     if (this.channel) {
       this.channel.leave()
+    }
+
+    // Disconnect socket to prevent resource leak
+    if (this.socket) {
+      this.socket.disconnect()
+      console.log("[VideoCall] 🔌 Socket disconnected on hook destruction")
     }
   }
 }
