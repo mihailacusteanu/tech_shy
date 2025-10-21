@@ -43,7 +43,9 @@ defmodule TechShy.Storage.S3 do
     # For public files, just return the URL
     # For private files, generate a presigned URL
     bucket = get_bucket()
-    filename = String.trim_leading(key, "/")
+    
+    # Extract filename from key (handles both "/uploads/file.jpg" and full URLs)
+    filename = extract_filename(key)
 
     if get_config(:public_read, true) do
       {:ok, build_url(bucket, filename)}
@@ -61,7 +63,7 @@ defmodule TechShy.Storage.S3 do
   @impl true
   def delete(key) do
     bucket = get_bucket()
-    filename = String.trim_leading(key, "/")
+    filename = extract_filename(key)
 
     ExAws.S3.delete_object(bucket, filename)
     |> ExAws.request()
@@ -82,6 +84,32 @@ defmodule TechShy.Storage.S3 do
 
   defp get_config(key, default) do
     Application.get_env(:tech_shy, :storage)[key] || default
+  end
+
+  defp extract_filename(key) do
+    # Handle different key formats:
+    # - "/uploads/file.jpg" -> "uploads/file.jpg"
+    # - "https://endpoint.com/bucket/uploads/file.jpg" -> "uploads/file.jpg"
+    # - "uploads/file.jpg" -> "uploads/file.jpg"
+    
+    cond do
+      # Full URL - extract path after bucket name
+      String.starts_with?(key, "http") ->
+        uri = URI.parse(key)
+        # Remove leading slash and bucket name from path
+        bucket = get_bucket()
+        uri.path
+        |> String.trim_leading("/")
+        |> String.replace_prefix("#{bucket}/", "")
+      
+      # Relative path with leading slash
+      String.starts_with?(key, "/") ->
+        String.trim_leading(key, "/")
+      
+      # Already a clean filename
+      true ->
+        key
+    end
   end
 
   defp generate_filename(original_path) do
