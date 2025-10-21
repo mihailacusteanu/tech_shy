@@ -783,7 +783,7 @@ defmodule TechShyWeb.DashboardLive do
                             <% else %>
                               <div class="mt-2">
                                 <img
-                                  src={message.content}
+                                  src={get_image_url(message.content)}
                                   alt="Message image"
                                   class="max-w-xs rounded-lg border border-gray-200"
                                 />
@@ -1035,6 +1035,14 @@ defmodule TechShyWeb.DashboardLive do
     timestamp = System.system_time(:millisecond)
     random = :crypto.strong_rand_bytes(8) |> Base.url_encode64(padding: false)
     "uploads/#{timestamp}-#{random}#{ext}"
+  end
+
+  # Get image URL - generates presigned URL for S3 images
+  defp get_image_url(url) do
+    case TechShy.Storage.get(url) do
+      {:ok, presigned_url} -> presigned_url
+      {:error, _} -> url  # Fallback to original URL
+    end
   end
 
   defp format_relative_time(datetime) do
