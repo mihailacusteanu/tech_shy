@@ -328,9 +328,11 @@ defmodule TechShyWeb.DashboardLive do
   def handle_event("send_image", _params, socket) do
     if socket.assigns.selected_device do
       uploaded_files =
-        consume_uploaded_entries(socket, :image, fn %{path: path}, _entry ->
-          # Upload to storage - let Storage.put generate a clean filename
-          case Storage.put(path) do
+        consume_uploaded_entries(socket, :image, fn %{path: path}, entry ->
+          # Upload to storage - pass content type to ensure proper extension
+          ext = Path.extname(entry.client_name)
+          
+          case Storage.put(path, content_type: entry.client_type, filename: generate_upload_filename(ext)) do
             {:ok, url} -> {:ok, url}
             {:error, _} -> {:postpone, :error}
           end
@@ -1027,6 +1029,12 @@ defmodule TechShyWeb.DashboardLive do
     else
       assign(socket, messages: [], has_more_messages: false)
     end
+  end
+
+  defp generate_upload_filename(ext) do
+    timestamp = System.system_time(:millisecond)
+    random = :crypto.strong_rand_bytes(8) |> Base.url_encode64(padding: false)
+    "uploads/#{timestamp}-#{random}#{ext}"
   end
 
   defp format_relative_time(datetime) do
