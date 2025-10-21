@@ -145,10 +145,11 @@ defmodule TechShyWeb.TechShyMessagesLive do
 
   @impl true
   def handle_event("accept_call", _params, socket) do
-    # Don't change call_state yet - let JavaScript handle it after getting the stream
+    # Set call_state to :calling immediately so video elements appear in DOM
+    # This is critical for mobile audio unlock - video elements must exist!
     socket =
       socket
-      |> assign(incoming_call: false)
+      |> assign(incoming_call: false, call_state: :calling)
       |> push_event("accept_call", %{})
 
     {:noreply, socket}
@@ -478,6 +479,8 @@ defmodule TechShyWeb.TechShyMessagesLive do
                 id="remote-video"
                 autoplay
                 playsinline
+                webkit-playsinline
+                x5-playsinline
                 class="w-full h-full object-cover"
               ></video>
 
