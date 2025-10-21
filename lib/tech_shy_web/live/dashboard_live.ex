@@ -328,9 +328,9 @@ defmodule TechShyWeb.DashboardLive do
   def handle_event("send_image", _params, socket) do
     if socket.assigns.selected_device do
       uploaded_files =
-        consume_uploaded_entries(socket, :image, fn %{path: path}, entry ->
-          # Upload to storage
-          case Storage.put(path, filename: entry.client_name) do
+        consume_uploaded_entries(socket, :image, fn %{path: path}, _entry ->
+          # Upload to storage - let Storage.put generate a clean filename
+          case Storage.put(path) do
             {:ok, url} -> {:ok, url}
             {:error, _} -> {:postpone, :error}
           end
