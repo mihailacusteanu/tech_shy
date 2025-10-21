@@ -19,20 +19,24 @@ defmodule TechShyWeb.VideoCallChannel do
   Only authenticated users (admin) or the paired device can join.
   """
   def join("video_call:" <> device_id_str, _payload, socket) do
-    device_id = String.to_integer(device_id_str)
+    # Safely parse device_id, return error if invalid
+    with {:ok, device_id} <- parse_device_id(device_id_str) do
+      # Check if the user is authenticated (admin) or if this is the device
+      cond do
+        # Admin user joining
+        socket.assigns[:current_user] && has_device_access?(socket.assigns.current_user, device_id) ->
+          {:ok, assign(socket, :device_id, device_id)}
 
-    # Check if the user is authenticated (admin) or if this is the device
-    cond do
-      # Admin user joining
-      socket.assigns[:current_user] && has_device_access?(socket.assigns.current_user, device_id) ->
-        {:ok, assign(socket, :device_id, device_id)}
+        # Device joining via session
+        socket.assigns[:device_uuid] && owns_device?(socket.assigns.device_uuid, device_id) ->
+          {:ok, assign(socket, :device_id, device_id)}
 
-      # Device joining via session
-      socket.assigns[:device_uuid] && owns_device?(socket.assigns.device_uuid, device_id) ->
-        {:ok, assign(socket, :device_id, device_id)}
-
-      true ->
-        {:error, %{reason: "unauthorized"}}
+        true ->
+          {:error, %{reason: "unauthorized"}}
+      end
+    else
+      {:error, :invalid_device_id} ->
+        {:error, %{reason: "invalid_device_id"}}
     end
   end
 
@@ -111,6 +115,16 @@ defmodule TechShyWeb.VideoCallChannel do
   end
 
   # Private helper functions
+
+  defp parse_device_id(device_id_str) do
+    case Integer.parse(device_id_str) do
+      {device_id, ""} when device_id > 0 ->
+        {:ok, device_id}
+
+      _ ->
+        {:error, :invalid_device_id}
+    end
+  end
 
   defp has_device_access?(user, device_id) do
     alias TechShy.Devices

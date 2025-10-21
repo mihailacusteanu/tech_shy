@@ -462,11 +462,180 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
 
 ---
 
-### **Phase 4 — Device & Account Management**
-- [ ] Revoke / re-pair device functionality
-- [ ] Multiple devices per user
-- [ ] Message history per device (completed - pagination added)
-- [ ] Device activity tracking (`last_seen_at` - partially complete)  
+### **Phase 4 — Security & Reliability Hardening**
+
+#### **4.1 — Critical Security & Stability Fixes**
+- [ ] **WebRTC Channel Rate Limiting**
+  - Add rate limiting on VideoCallChannel signaling messages
+  - Prevent DoS attacks via ICE candidate/offer flooding
+  - Use Phoenix rate limiting or implement custom throttling
+  - Recommended: 100 messages per minute per channel
+
+- [ ] **Fix Socket Resource Leak in VideoCall Hook**
+  - VideoCall.updated() creates new Socket on every device change (line 781)
+  - Old sockets never explicitly disconnected
+  - Fix: Disconnect old socket before creating new one
+  - Add socket tracking to ensure cleanup
+
+- [x] **Error Handling for String.to_integer/1** ✅
+  - ✅ Added `parse_device_id/1` helper function using `Integer.parse/1`
+  - ✅ Validates device_id is numeric and positive
+  - ✅ Returns `{:error, %{reason: "invalid_device_id"}}` for invalid input
+  - ✅ Prevents crashes from malformed device IDs (e.g., "invalid", SQL injection attempts)
+  - ✅ Comprehensive test coverage (15 tests including edge cases)
+  - ✅ Implementation: `lib/tech_shy_web/channels/video_call_channel.ex:119-127`
+  - ✅ Tests: `test/tech_shy_web/channels/video_call_channel_test.exs`
+  - ✅ All 166 tests passing
+
+- [ ] **Database Error Handling**
+  - Add rescue clauses throughout Devices and Messages contexts
+  - Prevent cryptic errors from bubbling to users
+  - Log errors for debugging while showing user-friendly messages
+  - Implement error boundaries in critical paths
+
+#### **4.2 — WebRTC Reliability Improvements**
+- [ ] **ICE Candidate Queue Size Limit**
+  - pendingIceCandidates array is unbounded
+  - Add max size (e.g., 50 candidates)
+  - Prevent memory issues if offer never arrives
+  - Drop oldest candidates when limit reached
+
+- [ ] **Call State Timeouts**
+  - Add timeout when call is in "calling" state
+  - If getUserMedia() hangs (permissions dialog), recover gracefully
+  - Auto-cleanup after 60 seconds of no progress
+  - Show user-friendly timeout message
+
+- [ ] **STUN/TURN Server Redundancy**
+  - Currently only uses Google STUN (stun.l.google.com)
+  - Add multiple STUN servers as fallbacks
+  - Consider adding TURN server for NAT traversal reliability
+  - Configuration:
+    ```javascript
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun2.l.google.com:19302' },
+      // Optional: TURN server for difficult networks
+      // { urls: 'turn:turn.example.com', username: '...', credential: '...' }
+    ]
+    ```
+
+- [ ] **Network Quality Indicators**
+  - Show connection quality to users (good/fair/poor)
+  - Monitor packet loss, jitter, bandwidth
+  - Use WebRTC stats API (getStats())
+  - Visual indicator during calls
+
+- [ ] **Automatic Retry Logic for Failed Connections**
+  - Implement exponential backoff retry
+  - Retry up to 3 times on connection failure
+  - Show "Retrying..." UI during attempts
+  - Graceful failure with helpful error message
+
+#### **4.3 — Resource Optimization**
+- [ ] **Reuse LiveView Socket for Channels**
+  - VideoCall hook creates separate Socket instance
+  - Doubles connection overhead
+  - Refactor to reuse existing LiveView socket
+  - Open multiple channels on same socket
+
+- [ ] **AudioContext Singleton Pattern**
+  - AudioContext created in multiple places
+  - Browsers limit AudioContext instances
+  - Implement singleton pattern
+  - Create once, reuse everywhere
+
+- [ ] **Image Compression/Optimization**
+  - Images uploaded without optimization
+  - Compress images before storage
+  - Consider: ImageMagick, libvips, or browser-side compression
+  - Target: max 1MB per image
+  - Elderly users often have slow connections
+
+- [ ] **Device Message Loading Optimization**
+  - Device loads ALL messages on mount
+  - Implement lazy loading or virtual scrolling
+  - Initial load: last 10 messages only
+  - Load more on demand
+
+#### **4.4 — User Experience Enhancements**
+- [ ] **Call Cleanup on Tab Switch**
+  - Currently call continues when user switches tabs
+  - Either: pause call or show warning before switching
+  - Or: keep call in picture-in-picture mode
+  - Prevent resource waste and confusion
+
+- [ ] **Browser Compatibility Detection**
+  - Check for WebRTC API availability
+  - Feature detection before attempting calls
+  - Show helpful message on unsupported browsers
+  - Recommended browsers list for elderly users
+
+- [ ] **Call History/Audit Log**
+  - Track who called whom and when
+  - Store call duration and quality metrics
+  - Admin can view call history
+  - Useful for troubleshooting and family accountability
+
+- [ ] **Progressive Web App (PWA) Support**
+  - Make tablet installable as standalone app
+  - Better full-screen experience
+  - Offline support for core features
+  - Add manifest.json and service worker
+
+- [ ] **Internationalization (i18n)**
+  - All UI strings currently hard-coded
+  - Add Gettext or similar i18n library
+  - Support multiple languages for elderly users
+  - Start with: English, Spanish, French, German
+
+---
+
+### **Phase 5 — Monitoring & Observability**
+- [ ] **Telemetry Integration**
+  - Track call success/failure rates
+  - Monitor call duration and quality
+  - Track error frequencies and types
+  - WebRTC connection metrics (ICE gathering time, etc.)
+
+- [ ] **Logging Improvements**
+  - Structured logging for all critical operations
+  - Log levels: debug, info, warning, error
+  - Include request IDs for tracing
+  - Log rotation and retention policy
+
+- [ ] **Error Tracking**
+  - Integrate Sentry or similar error tracking
+  - Track JavaScript errors from elderly devices
+  - Automatic error grouping and alerting
+  - Performance monitoring
+
+---
+
+### **Phase 6 — Device & Account Management**
+- [ ] **Device Pairing Code Expiry (Security)**
+  - Currently codes never expire (by design)
+  - Consider: optional time-based expiry
+  - Device revocation/re-pairing functionality
+  - Admin can invalidate stolen devices
+
+- [ ] **Revoke / re-pair device functionality**
+  - Admin can unpair devices
+  - Re-pairing uses new code
+  - Confirmation dialog before revoking
+
+- [ ] **Multiple devices per user (already supported)**
+  - Document and test multi-device scenarios
+  - Ensure call routing works with multiple devices
+
+- [ ] **Message history per device (completed - pagination added)**
+  - ✅ Already implemented
+
+- [ ] **Device activity tracking (`last_seen_at` - partially complete)**
+  - ✅ Already implemented
+  - Add: device online/offline indicators
+  - Show battery status if available
 
 ---
 
