@@ -341,6 +341,10 @@ Hooks.VideoCall = {
     this.peerConnection = null
     this.channel = null
     this.localStream = null
+    this.remoteStream = null
+    this.pendingOffer = null  // Store offer until user accepts call
+    this.audioContext = null  // For mobile audio unlock
+    this.userAcceptedCall = false  // Track if user clicked Accept (for mobile audio)
     this.deviceId = this.el.dataset.deviceId
     this.isAdmin = this.el.dataset.isAdmin === "true"
 
@@ -367,43 +371,8 @@ Hooks.VideoCall = {
         console.error("[VideoCall] Unable to join channel", resp)
       })
 
-    // Listen for call events from the server
-    this.channel.on("call_initiated", () => {
-      console.log("[VideoCall] Incoming call")
-      this.pushEvent("incoming_call", {})
-    })
-
-    this.channel.on("call_accepted", () => {
-      console.log("[VideoCall] Call accepted")
-      this.pushEvent("call_accepted", {})
-    })
-
-    this.channel.on("call_rejected", () => {
-      console.log("[VideoCall] Call rejected")
-      this.pushEvent("call_rejected", {})
-      this.cleanup()
-    })
-
-    this.channel.on("call_ended", () => {
-      console.log("[VideoCall] Call ended")
-      this.pushEvent("call_ended", {})
-      this.cleanup()
-    })
-
-    this.channel.on("webrtc_offer", ({ offer }) => {
-      console.log("[VideoCall] Received WebRTC offer")
-      this.handleOffer(offer)
-    })
-
-    this.channel.on("webrtc_answer", ({ answer }) => {
-      console.log("[VideoCall] Received WebRTC answer")
-      this.handleAnswer(answer)
-    })
-
-    this.channel.on("ice_candidate", ({ candidate }) => {
-      console.log("[VideoCall] Received ICE candidate")
-      this.handleIceCandidate(candidate)
-    })
+    // Setup channel listeners
+    this.setupChannelListeners()
 
     // Listen for events from LiveView
     this.handleEvent("start_call", () => {
@@ -431,16 +400,53 @@ Hooks.VideoCall = {
 
   async startCall() {
     try {
+      // CRITICAL FOR MOBILE: Create and resume AudioContext FIRST, during user interaction
+      if (!this.audioContext) {
+        try {
+          this.audioContext = new (window.AudioContext || window.webkitAudioContext)()
+          console.log("[VideoCall] Created AudioContext during Start Call click, state:", this.audioContext.state)
+        } catch (err) {
+          console.error("[VideoCall] Error creating AudioContext:", err)
+        }
+      }
+
+      // Resume AudioContext during user interaction (required for mobile)
+      if (this.audioContext && this.audioContext.state === 'suspended') {
+        await this.audioContext.resume()
+        console.log("[VideoCall] ✅ AudioContext resumed during Start Call click, state:", this.audioContext.state)
+      }
+
+      // Set flag that user initiated call (for mobile audio)
+      this.userAcceptedCall = true
+
       // Get local media stream
       this.localStream = await navigator.mediaDevices.getUserMedia({
         video: true,
         audio: true
+      })
+      console.log("[VideoCall] Local stream obtained:", this.localStream.getTracks())
+
+      // Log and verify track states
+      this.localStream.getTracks().forEach(track => {
+        console.log(`[VideoCall] Local ${track.kind} track: enabled=${track.enabled}, muted=${track.muted}, readyState=${track.readyState}`)
+        if (track.kind === 'audio' && track.muted) {
+          console.warn("[VideoCall] ⚠️ Audio track is muted! Microphone may not be working.")
+        }
       })
 
       // Display local video
       const localVideo = document.getElementById("local-video")
       if (localVideo) {
         localVideo.srcObject = this.localStream
+        localVideo.muted = true  // Must be muted to prevent feedback
+
+        // Explicitly play local video
+        localVideo.play().catch(error => {
+          console.error("[VideoCall] Error playing local video:", error)
+        })
+        console.log("[VideoCall] Local video stream attached to element")
+      } else {
+        console.error("[VideoCall] Local video element not found!")
       }
 
       // Create peer connection
@@ -448,6 +454,7 @@ Hooks.VideoCall = {
 
       // Add local stream to peer connection
       this.localStream.getTracks().forEach(track => {
+        console.log(`[VideoCall] Adding ${track.kind} track to peer connection:`, track.enabled)
         this.peerConnection.addTrack(track, this.localStream)
       })
 
@@ -468,20 +475,73 @@ Hooks.VideoCall = {
 
   async acceptCall() {
     try {
+      // CRITICAL FOR MOBILE: Create and resume AudioContext FIRST, during user interaction
+      if (!this.audioContext) {
+        try {
+          this.audioContext = new (window.AudioContext || window.webkitAudioContext)()
+          console.log("[VideoCall] Created AudioContext during Accept click, state:", this.audioContext.state)
+        } catch (err) {
+          console.error("[VideoCall] Error creating AudioContext:", err)
+        }
+      }
+
+      // Resume AudioContext during user interaction (required for mobile)
+      if (this.audioContext && this.audioContext.state === 'suspended') {
+        await this.audioContext.resume()
+        console.log("[VideoCall] ✅ AudioContext resumed during Accept click, state:", this.audioContext.state)
+      }
+
+      // Set flag that we're expecting remote audio (for when it arrives)
+      this.userAcceptedCall = true
+
       // Get local media stream
       this.localStream = await navigator.mediaDevices.getUserMedia({
         video: true,
         audio: true
+      })
+      console.log("[VideoCall] Local stream obtained for accept:", this.localStream.getTracks())
+
+      // Log and verify track states
+      this.localStream.getTracks().forEach(track => {
+        console.log(`[VideoCall] Local ${track.kind} track: enabled=${track.enabled}, muted=${track.muted}, readyState=${track.readyState}`)
+        if (track.kind === 'audio' && track.muted) {
+          console.warn("[VideoCall] ⚠️ Audio track is muted! Microphone may not be working.")
+        }
       })
 
       // Display local video
       const localVideo = document.getElementById("local-video")
       if (localVideo) {
         localVideo.srcObject = this.localStream
+        localVideo.muted = true  // Must be muted to prevent feedback
+
+        // Explicitly play local video
+        localVideo.play().catch(error => {
+          console.error("[VideoCall] Error playing local video:", error)
+        })
+        console.log("[VideoCall] Local video stream attached (accept)")
+      } else {
+        console.error("[VideoCall] Local video element not found (accept)!")
       }
+
+      // Create peer connection and add tracks
+      this.createPeerConnection()
+      this.localStream.getTracks().forEach(track => {
+        console.log(`[VideoCall] Adding ${track.kind} track to peer connection:`, track.enabled)
+        this.peerConnection.addTrack(track, this.localStream)
+      })
+      console.log("[VideoCall] Added local tracks to peer connection")
 
       // Notify admin that call was accepted
       this.channel.push("call_accepted", {})
+      console.log("[VideoCall] Sent call_accepted to channel")
+
+      // If there's a pending offer, process it now
+      if (this.pendingOffer) {
+        console.log("[VideoCall] Processing pending offer")
+        await this.handleOffer(this.pendingOffer)
+        this.pendingOffer = null
+      }
 
     } catch (error) {
       console.error("[VideoCall] Error accepting call:", error)
@@ -492,20 +552,15 @@ Hooks.VideoCall = {
 
   async handleOffer(offer) {
     try {
-      // Create peer connection if it doesn't exist
+      // Peer connection should already exist (created in acceptCall or startCall)
       if (!this.peerConnection) {
-        this.createPeerConnection()
-
-        // Add local stream to peer connection (already obtained in acceptCall)
-        if (this.localStream) {
-          this.localStream.getTracks().forEach(track => {
-            this.peerConnection.addTrack(track, this.localStream)
-          })
-        }
+        console.error("[VideoCall] No peer connection exists when handling offer!")
+        throw new Error("No peer connection")
       }
 
       // Set remote description
       await this.peerConnection.setRemoteDescription(new RTCSessionDescription(offer))
+      console.log("[VideoCall] Remote description set from offer")
 
       // Create and send answer
       const answer = await this.peerConnection.createAnswer()
@@ -562,10 +617,99 @@ Hooks.VideoCall = {
 
     // Handle remote stream
     this.peerConnection.ontrack = (event) => {
-      console.log("[VideoCall] Received remote track")
+      console.log("[VideoCall] Received remote track:", event.track.kind, "enabled:", event.track.enabled, "muted:", event.track.muted)
+      console.log("[VideoCall] Remote stream:", event.streams[0])
+
       const remoteVideo = document.getElementById("remote-video")
       if (remoteVideo && event.streams[0]) {
+        // Store the stream for later use
+        if (!this.remoteStream) {
+          this.remoteStream = event.streams[0]
+        }
+
         remoteVideo.srcObject = event.streams[0]
+
+        // Log all tracks in the stream
+        const tracks = event.streams[0].getTracks()
+        console.log("[VideoCall] Stream has", tracks.length, "tracks:")
+        tracks.forEach(track => {
+          console.log(`  - ${track.kind}: enabled=${track.enabled}, muted=${track.muted}, readyState=${track.readyState}`)
+        })
+
+        // Explicitly enable audio and play the video
+        remoteVideo.muted = false
+        remoteVideo.volume = 1.0
+        remoteVideo.playsInline = true  // Required for iOS
+        remoteVideo.setAttribute('playsinline', '')  // iOS requires this attribute
+        remoteVideo.setAttribute('webkit-playsinline', '')  // Older iOS
+
+        // CRITICAL FOR MOBILE: Play audio immediately
+        const playAudio = async () => {
+          // AudioContext should already be created and resumed during Accept click
+          // But double-check just in case
+          if (this.audioContext && this.audioContext.state === 'suspended') {
+            await this.audioContext.resume()
+            console.log("[VideoCall] AudioContext resumed (late), state:", this.audioContext.state)
+          }
+
+          // Play the video - this MUST happen close to user interaction for mobile
+          try {
+            await remoteVideo.play()
+            console.log("[VideoCall] ✅ Remote video playing with audio, volume:", remoteVideo.volume, "muted:", remoteVideo.muted)
+
+            // If we're on mobile and user accepted call, extra logging
+            if (this.userAcceptedCall) {
+              console.log("[VideoCall] 🔊 Mobile audio should now work (AudioContext unlocked during Accept)")
+            }
+          } catch (error) {
+            console.error("[VideoCall] ❌ Error playing remote video:", error.name, error.message)
+          }
+        }
+
+        // Try to play immediately
+        playAudio().then(() => {
+          console.log("[VideoCall] Remote video playing with audio enabled, volume:", remoteVideo.volume, "muted:", remoteVideo.muted)
+
+          // Check if audio is actually present
+          const audioTracks = event.streams[0].getAudioTracks()
+          console.log("[VideoCall] Audio tracks in stream:", audioTracks.length)
+          if (audioTracks.length === 0) {
+            console.error("[VideoCall] ⚠️ NO AUDIO TRACKS IN REMOTE STREAM!")
+          } else {
+            audioTracks.forEach((track, index) => {
+              console.log(`[VideoCall] Audio track ${index}:`, {
+                kind: track.kind,
+                enabled: track.enabled,
+                muted: track.muted,
+                readyState: track.readyState,
+                label: track.label
+              })
+
+              // If track is muted at source, this is a hardware/system issue
+              if (track.muted) {
+                console.error(`[VideoCall] ⚠️ Audio track ${index} is MUTED at the source! This means the remote device's microphone is muted or not working.`)
+              }
+            })
+
+            // Try to enable audio by creating and resuming an AudioContext
+            try {
+              if (!this.audioContext) {
+                this.audioContext = new (window.AudioContext || window.webkitAudioContext)()
+              }
+              if (this.audioContext.state === 'suspended') {
+                this.audioContext.resume().then(() => {
+                  console.log("[VideoCall] AudioContext resumed")
+                })
+              }
+            } catch (err) {
+              console.error("[VideoCall] Error with AudioContext:", err)
+            }
+          }
+        }).catch(error => {
+          console.error("[VideoCall] Error playing remote video:", error)
+        })
+      } else {
+        console.error("[VideoCall] Remote video element not found or no stream!")
       }
     }
 
@@ -579,6 +723,83 @@ Hooks.VideoCall = {
         this.pushEvent("call_disconnected", {})
       }
     }
+  },
+
+  updated() {
+    // CRITICAL FIX: When device selection changes in LiveView, update the channel
+    const newDeviceId = this.el.dataset.deviceId
+    if (newDeviceId && newDeviceId !== this.deviceId) {
+      console.log(`[VideoCall] ⚠️  Device changed from ${this.deviceId} to ${newDeviceId} - reconnecting channel`)
+
+      // Leave old channel
+      if (this.channel) {
+        this.channel.leave()
+      }
+
+      // Update device ID
+      this.deviceId = newDeviceId
+
+      // Create new channel for the new device
+      const socketParams = this.isAdmin
+        ? { current_user_id: this.el.dataset.userId }
+        : { device_uuid: this.el.dataset.deviceUuid }
+
+      const socket = new Socket("/socket", { params: socketParams })
+      socket.connect()
+
+      this.channel = socket.channel(`video_call:${this.deviceId}`, {})
+      this.channel.join()
+        .receive("ok", () => {
+          console.log(`[VideoCall] ✅ Switched to device ${this.deviceId} channel`)
+        })
+        .receive("error", (resp) => {
+          console.error("[VideoCall] Unable to join new device channel", resp)
+        })
+
+      // Re-setup channel listeners for new channel
+      this.setupChannelListeners()
+    }
+  },
+
+  setupChannelListeners() {
+    // Setup all channel event listeners
+    this.channel.on("call_initiated", () => {
+      console.log("[VideoCall] Incoming call")
+    })
+
+    this.channel.on("call_accepted", () => {
+      console.log("[VideoCall] Call accepted by remote")
+    })
+
+    this.channel.on("call_rejected", () => {
+      console.log("[VideoCall] Call rejected by remote")
+      this.cleanup()
+    })
+
+    this.channel.on("call_ended", () => {
+      console.log("[VideoCall] Call ended by remote")
+      this.cleanup()
+    })
+
+    this.channel.on("webrtc_offer", ({ offer }) => {
+      console.log("[VideoCall] Received WebRTC offer")
+      if (!this.isAdmin) {
+        console.log("[VideoCall] Storing offer until call is accepted")
+        this.pendingOffer = offer
+      } else {
+        this.handleOffer(offer)
+      }
+    })
+
+    this.channel.on("webrtc_answer", ({ answer }) => {
+      console.log("[VideoCall] Received WebRTC answer")
+      this.handleAnswer(answer)
+    })
+
+    this.channel.on("ice_candidate", ({ candidate }) => {
+      console.log("[VideoCall] Received ICE candidate")
+      this.handleIceCandidate(candidate)
+    })
   },
 
   cleanup() {

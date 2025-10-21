@@ -396,7 +396,29 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
     - Automatic call cleanup on disconnect
     - Full-screen video for immersive experience
   - **Testing**: WebRTC signaling tests, channel message tests, LiveView integration tests
-  - **Status**: ✅ Completed - Full video calling implemented
+  - **Status**: 🔧 Implemented with known issues
+
+### **Phase 3.1 — Video Call Bug Fixes**
+- [x] **Bug: Tablet cannot initiate calls to admin**
+  - Issue: Only admin can call tablet, tablet's "Call Family" button doesn't work properly
+  - Admin was ignoring incoming calls (handle_info returns socket unchanged)
+  - **Fixed**: Added incoming_call state to admin dashboard
+  - **Fixed**: Added incoming call UI on admin side (Accept/Reject overlay)
+  - **Fixed**: Added accept_call and reject_call event handlers for admin
+  - **Fixed**: Admin can now receive and respond to calls from tablet
+  - Result: Bidirectional calling - both admin and tablet can initiate calls ✅
+
+- [x] **Bug: No audio during video calls**
+  - Issue: Video feed works but no audio is heard on either side
+  - Root cause: iOS Safari blocks audio playback until user interaction
+  - **Testing revealed**: Audio works laptop-to-laptop, fails laptop-to-phone
+  - **Fixed**: Explicitly call .play() on remote video element
+  - **Fixed**: Set remoteVideo.muted = false and remoteVideo.volume = 1.0
+  - **Fixed**: Add playsinline and webkit-playsinline attributes for iOS
+  - **Fixed**: Create and resume AudioContext for iOS Safari audio unlock
+  - **Fixed**: Async playAudio() function to properly sequence AudioContext resume and video.play()
+  - **Fixed**: Proper error handling with detailed logging
+  - Result: Audio works on desktop browsers, iOS Safari fix implemented ✅
 
 ---
 

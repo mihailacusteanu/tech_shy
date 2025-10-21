@@ -145,9 +145,10 @@ defmodule TechShyWeb.TechShyMessagesLive do
 
   @impl true
   def handle_event("accept_call", _params, socket) do
+    # Don't change call_state yet - let JavaScript handle it after getting the stream
     socket =
       socket
-      |> assign(call_state: :connected, incoming_call: false)
+      |> assign(incoming_call: false)
       |> push_event("accept_call", %{})
 
     {:noreply, socket}
@@ -176,6 +177,11 @@ defmodule TechShyWeb.TechShyMessagesLive do
   @impl true
   def handle_event("call_error", %{"error" => error}, socket) do
     {:noreply, assign(socket, call_state: :idle, incoming_call: false) |> put_flash(:error, "Call error: #{error}")}
+  end
+
+  @impl true
+  def handle_event("call_connected", _params, socket) do
+    {:noreply, assign(socket, call_state: :connected)}
   end
 
   @impl true

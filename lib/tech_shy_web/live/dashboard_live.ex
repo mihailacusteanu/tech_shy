@@ -42,7 +42,8 @@ defmodule TechShyWeb.DashboardLive do
           pairing_error: nil,
           send_error: nil,
           active_dashboard_tab: :messages,
-          call_state: :idle
+          call_state: :idle,
+          incoming_call: false
         )
         |> load_messages()
         |> allow_upload(:image,
@@ -254,6 +255,32 @@ defmodule TechShyWeb.DashboardLive do
   end
 
   @impl true
+  def handle_event("call_connected", _params, socket) do
+    {:noreply, assign(socket, call_state: :connected)}
+  end
+
+  @impl true
+  def handle_event("accept_call", _params, socket) do
+    # Don't change call_state yet - let JavaScript handle it after getting the stream
+    socket =
+      socket
+      |> assign(incoming_call: false)
+      |> push_event("accept_call", %{})
+
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_event("reject_call", _params, socket) do
+    socket =
+      socket
+      |> assign(call_state: :idle, incoming_call: false)
+      |> push_event("reject_call", %{})
+
+    {:noreply, socket}
+  end
+
+  @impl true
   def handle_event("send_image", _params, socket) do
     if socket.assigns.selected_device do
       uploaded_files =
@@ -335,8 +362,8 @@ defmodule TechShyWeb.DashboardLive do
 
   @impl true
   def handle_info({:incoming_call, _payload}, socket) do
-    # Admin doesn't receive incoming calls (they initiate)
-    {:noreply, socket}
+    # Admin can receive incoming calls from tablet
+    {:noreply, assign(socket, incoming_call: true)}
   end
 
   @impl true
@@ -346,12 +373,12 @@ defmodule TechShyWeb.DashboardLive do
 
   @impl true
   def handle_info({:call_rejected, _payload}, socket) do
-    {:noreply, assign(socket, call_state: :idle) |> put_flash(:error, "Call was rejected")}
+    {:noreply, assign(socket, call_state: :idle, incoming_call: false) |> put_flash(:error, "Call was rejected")}
   end
 
   @impl true
   def handle_info({:call_ended, _payload}, socket) do
-    {:noreply, assign(socket, call_state: :idle)}
+    {:noreply, assign(socket, call_state: :idle, incoming_call: false)}
   end
 
   @impl true
@@ -726,7 +753,70 @@ defmodule TechShyWeb.DashboardLive do
                   data-user-id={@current_user.id}
                   data-is-admin="true"
                 >
-                  <%= if @call_state == :idle do %>
+                  <%= if @incoming_call && @call_state == :idle do %>
+                    <!-- Incoming Call Overlay -->
+                    <div class="fixed inset-0 bg-black bg-opacity-90 z-50 flex items-center justify-center">
+                      <div class="bg-white rounded-3xl shadow-2xl p-12 max-w-2xl w-full text-center">
+                        <div class="text-blue-600 mb-8">
+                          <svg
+                            class="w-32 h-32 mx-auto mb-6 animate-pulse"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
+                            />
+                          </svg>
+                        </div>
+                        <h3 class="text-5xl font-bold text-gray-800 mb-4">Incoming Call</h3>
+                        <p class="text-2xl text-gray-600 mb-12">
+                          <%= @selected_device.name || "Device" %> is calling you
+                        </p>
+
+                        <div class="flex gap-8 justify-center">
+                          <button
+                            phx-click="reject_call"
+                            class="bg-red-600 hover:bg-red-700 text-white font-bold text-2xl py-6 px-12 rounded-2xl transition-colors shadow-xl"
+                          >
+                            <div class="flex items-center gap-4">
+                              <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                  stroke-width="2"
+                                  d="M6 18L18 6M6 6l12 12"
+                                />
+                              </svg>
+                              <span>Reject</span>
+                            </div>
+                          </button>
+
+                          <button
+                            phx-click="accept_call"
+                            class="bg-green-600 hover:bg-green-700 text-white font-bold text-2xl py-6 px-12 rounded-2xl transition-colors shadow-xl"
+                          >
+                            <div class="flex items-center gap-4">
+                              <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                  stroke-width="2"
+                                  d="M5 13l4 4L19 7"
+                                />
+                              </svg>
+                              <span>Accept</span>
+                            </div>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  <% end %>
+
+                  <%= if @call_state == :idle && !@incoming_call do %>
                     <!-- Idle State - Show Call Button -->
                     <div class="text-center py-12">
                       <div class="text-gray-400 mb-8">

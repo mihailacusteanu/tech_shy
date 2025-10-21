@@ -39,24 +39,56 @@ defmodule TechShyWeb.VideoCallChannel do
   # Handle call initiation from admin
   def handle_in("call_initiated", _payload, socket) do
     broadcast_from!(socket, "call_initiated", %{})
+
+    # Also broadcast via PubSub so LiveView can update
+    Phoenix.PubSub.broadcast(
+      TechShy.PubSub,
+      "device:#{socket.assigns.device_id}",
+      {:incoming_call, %{}}
+    )
+
     {:noreply, socket}
   end
 
   # Handle call acceptance from tablet
   def handle_in("call_accepted", _payload, socket) do
     broadcast_from!(socket, "call_accepted", %{})
+
+    # Broadcast via PubSub
+    Phoenix.PubSub.broadcast(
+      TechShy.PubSub,
+      "device:#{socket.assigns.device_id}",
+      {:call_accepted, %{}}
+    )
+
     {:noreply, socket}
   end
 
   # Handle call rejection from tablet
   def handle_in("call_rejected", _payload, socket) do
     broadcast_from!(socket, "call_rejected", %{})
+
+    # Broadcast via PubSub
+    Phoenix.PubSub.broadcast(
+      TechShy.PubSub,
+      "device:#{socket.assigns.device_id}",
+      {:call_rejected, %{}}
+    )
+
     {:noreply, socket}
   end
 
   # Handle call termination from either side
   def handle_in("call_ended", _payload, socket) do
     broadcast!(socket, "call_ended", %{})
+
+    # Broadcast via PubSub
+    Phoenix.PubSub.broadcast(
+      TechShy.PubSub,
+      "device:#{socket.assigns.device_id}",
+      {:call_ended, %{}}
+    )
+
     {:noreply, socket}
   end
 
