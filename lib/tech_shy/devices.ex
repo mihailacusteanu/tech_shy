@@ -5,6 +5,7 @@ defmodule TechShy.Devices do
   Handles device management including registration, pairing, and tracking.
   """
 
+  require Logger
   import Ecto.Query, warn: false
   alias TechShy.Repo
   alias TechShy.Devices.Device
@@ -48,6 +49,10 @@ defmodule TechShy.Devices do
       device ->
         {:ok, device}
     end
+  rescue
+    error ->
+      Logger.error("Failed to register/fetch device: #{inspect(error)}")
+      {:error, :database_error}
   end
 
   defp create_device(uuid) do
@@ -88,6 +93,10 @@ defmodule TechShy.Devices do
   """
   def find_by_code(code) when is_binary(code) do
     Repo.get_by(Device, pairing_code: code)
+  rescue
+    error ->
+      Logger.error("Failed to find device by code: #{inspect(error)}")
+      nil
   end
 
   @doc """
@@ -123,6 +132,14 @@ defmodule TechShy.Devices do
         # Different user
         {:error, :already_paired}
     end
+  rescue
+    Ecto.NoResultsError ->
+      Logger.error("Device not found: #{device.id}")
+      {:error, :device_not_found}
+
+    error ->
+      Logger.error("Failed to pair device: #{inspect(error)}")
+      {:error, :database_error}
   end
 
   defp do_pair_device(device, user, name) do
@@ -187,6 +204,10 @@ defmodule TechShy.Devices do
     |> where([d], not is_nil(d.paired_at))
     |> order_by([d], desc: d.paired_at)
     |> Repo.all()
+  rescue
+    error ->
+      Logger.error("Failed to list user devices for user #{user.id}: #{inspect(error)}")
+      []
   end
 
   @doc """
@@ -205,6 +226,10 @@ defmodule TechShy.Devices do
   """
   def get_device(id) when is_integer(id) do
     Repo.get(Device, id)
+  rescue
+    error ->
+      Logger.error("Failed to get device #{id}: #{inspect(error)}")
+      nil
   end
 
   @doc """
@@ -223,5 +248,9 @@ defmodule TechShy.Devices do
   """
   def get_by_uuid(uuid) when is_binary(uuid) do
     Repo.get_by(Device, uuid: uuid)
+  rescue
+    error ->
+      Logger.error("Failed to get device by UUID #{uuid}: #{inspect(error)}")
+      nil
   end
 end

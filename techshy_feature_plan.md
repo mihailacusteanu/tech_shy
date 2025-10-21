@@ -490,9 +490,24 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
   - ✅ Tests: `test/tech_shy_web/channels/video_call_channel_test.exs`
   - ✅ All 166 tests passing
 
-- [ ] **Database Error Handling**
-  - Add rescue clauses throughout Devices and Messages contexts
-  - Prevent cryptic errors from bubbling to users
+- [x] **Database Error Handling - Devices Context** ✅
+  - ✅ Added `require Logger` to module
+  - ✅ Added rescue clauses to all database operations:
+    - `register_pending_device/1`: Returns `{:error, :database_error}` on DB failure
+    - `find_by_code/1`: Returns `nil` on DB failure
+    - `pair_device/3`: Catches `Ecto.NoResultsError` and general errors
+    - `list_user_devices/1`: Returns empty list `[]` on DB failure
+    - `update_last_seen/1`: Returns error tuple on failure
+    - `get_device/1`: Returns `nil` on DB failure
+    - `get_by_uuid/1`: Returns `nil` on DB failure
+  - ✅ All errors logged for debugging with descriptive messages
+  - ✅ Graceful degradation with safe default return values
+  - ✅ Implementation: `lib/tech_shy/devices.ex`
+  - ✅ All 166 tests passing
+
+- [ ] **Database Error Handling - Messages Context**
+  - Add rescue clauses throughout Messages context
+  - Follow same pattern as Devices context
   - Log errors for debugging while showing user-friendly messages
   - Implement error boundaries in critical paths
 
