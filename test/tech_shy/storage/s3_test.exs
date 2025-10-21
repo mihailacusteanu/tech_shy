@@ -1,8 +1,6 @@
 defmodule TechShy.Storage.S3Test do
   use ExUnit.Case, async: false
 
-  alias TechShy.Storage.S3
-
   @test_file_content "test image content"
 
   setup do

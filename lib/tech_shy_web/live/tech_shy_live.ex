@@ -1,6 +1,5 @@
 defmodule TechShyWeb.TechShyLive do
   use TechShyWeb, :live_view
-  import TechShyWeb.Gettext
 
   alias TechShy.Devices
 

@@ -1,6 +1,5 @@
 defmodule TechShyWeb.TechShyMessagesLive do
   use TechShyWeb, :live_view
-  import TechShyWeb.Gettext
   import TechShyWeb.Helpers.DateTimeHelper
 
   alias TechShy.Devices
