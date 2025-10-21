@@ -505,11 +505,23 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
   - ✅ Implementation: `lib/tech_shy/devices.ex`
   - ✅ All 166 tests passing
 
-- [ ] **Database Error Handling - Messages Context**
-  - Add rescue clauses throughout Messages context
-  - Follow same pattern as Devices context
-  - Log errors for debugging while showing user-friendly messages
-  - Implement error boundaries in critical paths
+- [x] **Database Error Handling - Messages Context** ✅
+  - ✅ Added `require Logger` to module
+  - ✅ Added rescue clauses to all database operations:
+    - `send_text/3`: Returns `{:error, :database_error}` on DB failure
+    - `send_image/3`: Returns `{:error, :database_error}` on DB failure
+    - `list_device_messages/1`: Returns empty list `[]` on DB failure
+    - `list_device_messages_paginated/2`: Returns `%{messages: [], has_more: false}` on DB failure
+    - `mark_delivered/1`: Returns `{:error, :database_error}` on DB failure
+    - `mark_displayed/1`: Returns `{:error, :database_error}` on DB failure
+    - `get_message/1`: Returns `nil` on DB failure
+    - `count_device_messages/1`: Returns `0` on DB failure
+    - `delete_message/1`: Returns `{:error, :database_error}` on DB failure
+    - `restore_message/1`: Returns `{:error, :database_error}` on DB failure
+  - ✅ All errors logged for debugging with descriptive messages
+  - ✅ Graceful degradation with safe default return values
+  - ✅ Implementation: `lib/tech_shy/messages.ex`
+  - ✅ All 166 tests passing
 
 #### **4.2 — WebRTC Reliability Improvements**
 - [ ] **ICE Candidate Queue Size Limit**

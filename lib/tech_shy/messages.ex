@@ -5,6 +5,7 @@ defmodule TechShy.Messages do
   Handles message creation, delivery, and tracking.
   """
 
+  require Logger
   import Ecto.Query, warn: false
   alias TechShy.Repo
   alias TechShy.Messages.Message
@@ -30,6 +31,10 @@ defmodule TechShy.Messages do
       user_id: user.id,
       device_id: device.id
     })
+  rescue
+    error ->
+      Logger.error("Failed to send text message to device #{device.id}: #{inspect(error)}")
+      {:error, :database_error}
   end
 
   @doc """
@@ -50,6 +55,10 @@ defmodule TechShy.Messages do
       user_id: user.id,
       device_id: device.id
     })
+  rescue
+    error ->
+      Logger.error("Failed to send image message to device #{device.id}: #{inspect(error)}")
+      {:error, :database_error}
   end
 
   defp create_message(attrs) do
@@ -73,6 +82,10 @@ defmodule TechShy.Messages do
     |> where([m], is_nil(m.deleted_at))
     |> order_by([m], asc: m.inserted_at)
     |> Repo.all()
+  rescue
+    error ->
+      Logger.error("Failed to list messages for device #{device.id}: #{inspect(error)}")
+      []
   end
 
   @doc """
@@ -106,6 +119,10 @@ defmodule TechShy.Messages do
     messages = Enum.take(messages, per_page)
 
     %{messages: messages, has_more: has_more}
+  rescue
+    error ->
+      Logger.error("Failed to list paginated messages for device #{device.id}: #{inspect(error)}")
+      %{messages: [], has_more: false}
   end
 
   @doc """
@@ -121,6 +138,10 @@ defmodule TechShy.Messages do
     message
     |> Message.update_status_changeset(:delivered)
     |> Repo.update()
+  rescue
+    error ->
+      Logger.error("Failed to mark message #{message.id} as delivered: #{inspect(error)}")
+      {:error, :database_error}
   end
 
   @doc """
@@ -136,6 +157,10 @@ defmodule TechShy.Messages do
     message
     |> Message.update_status_changeset(:displayed)
     |> Repo.update()
+  rescue
+    error ->
+      Logger.error("Failed to mark message #{message.id} as displayed: #{inspect(error)}")
+      {:error, :database_error}
   end
 
   @doc """
@@ -154,6 +179,10 @@ defmodule TechShy.Messages do
   """
   def get_message(id) do
     Repo.get(Message, id)
+  rescue
+    error ->
+      Logger.error("Failed to get message #{id}: #{inspect(error)}")
+      nil
   end
 
   @doc """
@@ -169,6 +198,10 @@ defmodule TechShy.Messages do
     Message
     |> where([m], m.device_id == ^device.id)
     |> Repo.aggregate(:count)
+  rescue
+    error ->
+      Logger.error("Failed to count messages for device #{device.id}: #{inspect(error)}")
+      0
   end
 
   @doc """
@@ -186,6 +219,10 @@ defmodule TechShy.Messages do
     |> Ecto.Changeset.change()
     |> Ecto.Changeset.put_change(:deleted_at, DateTime.utc_now() |> DateTime.truncate(:second))
     |> Repo.update()
+  rescue
+    error ->
+      Logger.error("Failed to delete message #{message.id}: #{inspect(error)}")
+      {:error, :database_error}
   end
 
   @doc """
@@ -202,6 +239,10 @@ defmodule TechShy.Messages do
     |> Ecto.Changeset.change()
     |> Ecto.Changeset.put_change(:deleted_at, nil)
     |> Repo.update()
+  rescue
+    error ->
+      Logger.error("Failed to restore message #{message.id}: #{inspect(error)}")
+      {:error, :database_error}
   end
 
   @doc """
