@@ -108,19 +108,16 @@ Hooks.CacheImage = {
 
     if (!imageUrl) return
 
-    // Skip caching for S3 presigned URLs (they change every time due to auth params)
-    // Just load them directly for better performance
-    if (imageUrl.includes('X-Amz-') || imageUrl.includes('fly.storage.tigris.dev')) {
-      console.log('[CacheImage] S3 presigned URL detected, loading directly:', imageUrl)
-      img.src = imageUrl
-      return
-    }
+    // Add loading spinner
+    this.showLoading()
 
     // Check if Cache API is supported
     if (!('caches' in window)) {
       console.log('[CacheImage] Cache API not supported, using direct load')
       // Fallback to normal image loading
       img.src = imageUrl
+      img.onload = () => this.hideLoading()
+      img.onerror = () => this.hideLoading()
       return
     }
 
@@ -134,6 +131,7 @@ Hooks.CacheImage = {
           response.blob().then(blob => {
             const objectUrl = URL.createObjectURL(blob)
             img.src = objectUrl
+            img.onload = () => this.hideLoading()
           })
         } else {
           // ⬇️ Not in cache - fetch from server and store in cache
@@ -157,11 +155,14 @@ Hooks.CacheImage = {
             .then(blob => {
               const objectUrl = URL.createObjectURL(blob)
               img.src = objectUrl
+              img.onload = () => this.hideLoading()
             })
             .catch(err => {
               console.error('[CacheImage] ❌ Failed to load or cache image:', err)
               // Fallback to direct URL
               img.src = imageUrl
+              img.onload = () => this.hideLoading()
+              img.onerror = () => this.hideLoading()
             })
         }
       })
@@ -169,6 +170,8 @@ Hooks.CacheImage = {
       console.error('[CacheImage] ❌ Cache API error:', err)
       // Fallback to normal image loading
       img.src = imageUrl
+      img.onload = () => this.hideLoading()
+      img.onerror = () => this.hideLoading()
     })
 
     // Listen for cache deletion events from server
@@ -190,6 +193,43 @@ Hooks.CacheImage = {
     // Clean up if needed
     if (this.el.src && this.el.src.startsWith('blob:')) {
       URL.revokeObjectURL(this.el.src)
+    }
+    this.hideLoading()
+  },
+
+  showLoading() {
+    // Create loading spinner overlay
+    const spinner = document.createElement('div')
+    spinner.className = 'image-loading-spinner'
+    spinner.innerHTML = `
+      <svg class="animate-spin h-16 w-16 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+      </svg>
+    `
+    
+    // Position spinner over the image
+    const parent = this.el.parentElement
+    parent.style.position = 'relative'
+    spinner.style.position = 'absolute'
+    spinner.style.top = '0'
+    spinner.style.left = '0'
+    spinner.style.right = '0'
+    spinner.style.bottom = '0'
+    spinner.style.display = 'flex'
+    spinner.style.alignItems = 'center'
+    spinner.style.justifyContent = 'center'
+    spinner.style.backgroundColor = 'rgba(255, 255, 255, 0.9)'
+    spinner.style.zIndex = '10'
+    
+    parent.appendChild(spinner)
+    this.spinner = spinner
+  },
+
+  hideLoading() {
+    if (this.spinner && this.spinner.parentElement) {
+      this.spinner.parentElement.removeChild(this.spinner)
+      this.spinner = null
     }
   }
 }
