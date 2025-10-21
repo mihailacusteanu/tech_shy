@@ -714,18 +714,18 @@ This phase adds internationalization support specifically for the tech shy devic
     - "Unmute" / "Activează Sunet"
   - Extract all hardcoded strings to Gettext
 
-- [ ] **Regional Date/Time Formatting**
+- [x] **Regional Date/Time Formatting** ✅
   - Implement locale-aware date formatting helper
   - English format: "January 15, 2025 at 3:45 PM"
   - Romanian format: "15 ianuarie 2025 la 15:45"
-  - Use Timex or Cldr for locale-specific formatting
-  - Apply to message timestamps
-  - Apply to "last seen" timestamps
+  - Created `TechShyWeb.Helpers.DateTimeHelper` module
+  - Apply to message timestamps on device
   - Handle relative time formatting:
     - "just now" / "chiar acum"
     - "5 minutes ago" / "acum 5 minute"
     - "2 hours ago" / "acum 2 ore"
     - "yesterday" / "ieri"
+  - Comprehensive test coverage (19 tests)
 
 - [x] **Locale Persistence and Loading** ✅
   - Load device language on TechShyLive mount

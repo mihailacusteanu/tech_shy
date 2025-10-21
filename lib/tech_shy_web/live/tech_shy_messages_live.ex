@@ -1,6 +1,7 @@
 defmodule TechShyWeb.TechShyMessagesLive do
   use TechShyWeb, :live_view
   import TechShyWeb.Gettext
+  import TechShyWeb.Helpers.DateTimeHelper
 
   alias TechShy.Devices
   alias TechShy.Messages
@@ -390,7 +391,7 @@ defmodule TechShyWeb.TechShyMessagesLive do
             <% end %>
 
             <div class="mt-4 text-gray-500 text-center text-lg flex-shrink-0">
-              <%= Calendar.strftime(@current_message.inserted_at, "%B %d, %Y at %I:%M %p") %>
+              <%= format_datetime(@current_message.inserted_at, @locale) %>
             </div>
           </div>
         <% else %>
