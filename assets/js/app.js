@@ -343,6 +343,7 @@ Hooks.VideoCall = {
     this.localStream = null
     this.remoteStream = null
     this.pendingOffer = null  // Store offer until user accepts call
+    this.pendingIceCandidates = []  // Store ICE candidates until peer connection is ready
     this.audioContext = null  // For mobile audio unlock
     this.userAcceptedCall = false  // Track if user clicked Accept (for mobile audio)
     this.deviceId = this.el.dataset.deviceId
@@ -562,6 +563,19 @@ Hooks.VideoCall = {
       await this.peerConnection.setRemoteDescription(new RTCSessionDescription(offer))
       console.log("[VideoCall] Remote description set from offer")
 
+      // Process any queued ICE candidates now that remote description is set
+      if (this.pendingIceCandidates.length > 0) {
+        console.log(`[VideoCall] Processing ${this.pendingIceCandidates.length} queued ICE candidates`)
+        for (const candidate of this.pendingIceCandidates) {
+          try {
+            await this.peerConnection.addIceCandidate(new RTCIceCandidate(candidate))
+          } catch (err) {
+            console.error("[VideoCall] Error adding queued ICE candidate:", err)
+          }
+        }
+        this.pendingIceCandidates = []
+      }
+
       // Create and send answer
       const answer = await this.peerConnection.createAnswer()
       await this.peerConnection.setLocalDescription(answer)
@@ -578,7 +592,20 @@ Hooks.VideoCall = {
   async handleAnswer(answer) {
     try {
       await this.peerConnection.setRemoteDescription(new RTCSessionDescription(answer))
-      console.log("[VideoCall] Remote description set")
+      console.log("[VideoCall] Remote description set from answer")
+
+      // Process any queued ICE candidates now that remote description is set
+      if (this.pendingIceCandidates.length > 0) {
+        console.log(`[VideoCall] Processing ${this.pendingIceCandidates.length} queued ICE candidates`)
+        for (const candidate of this.pendingIceCandidates) {
+          try {
+            await this.peerConnection.addIceCandidate(new RTCIceCandidate(candidate))
+          } catch (err) {
+            console.error("[VideoCall] Error adding queued ICE candidate:", err)
+          }
+        }
+        this.pendingIceCandidates = []
+      }
     } catch (error) {
       console.error("[VideoCall] Error handling answer:", error)
       this.pushEvent("call_error", { error: error.message })
@@ -587,9 +614,16 @@ Hooks.VideoCall = {
 
   async handleIceCandidate(candidate) {
     try {
-      if (this.peerConnection && candidate) {
-        await this.peerConnection.addIceCandidate(new RTCIceCandidate(candidate))
-        console.log("[VideoCall] ICE candidate added")
+      if (candidate) {
+        if (this.peerConnection && this.peerConnection.remoteDescription) {
+          // Peer connection is ready, add candidate immediately
+          await this.peerConnection.addIceCandidate(new RTCIceCandidate(candidate))
+          console.log("[VideoCall] ICE candidate added")
+        } else {
+          // Peer connection not ready yet, queue the candidate
+          console.log("[VideoCall] Queueing ICE candidate until peer connection is ready")
+          this.pendingIceCandidates.push(candidate)
+        }
       }
     } catch (error) {
       console.error("[VideoCall] Error adding ICE candidate:", error)
@@ -783,12 +817,10 @@ Hooks.VideoCall = {
 
     this.channel.on("webrtc_offer", ({ offer }) => {
       console.log("[VideoCall] Received WebRTC offer")
-      if (!this.isAdmin) {
-        console.log("[VideoCall] Storing offer until call is accepted")
-        this.pendingOffer = offer
-      } else {
-        this.handleOffer(offer)
-      }
+      // IMPORTANT: Always store the offer and wait for user to accept call
+      // This ensures we get media stream before processing the offer
+      console.log("[VideoCall] Storing offer until call is accepted")
+      this.pendingOffer = offer
     })
 
     this.channel.on("webrtc_answer", ({ answer }) => {
@@ -816,6 +848,11 @@ Hooks.VideoCall = {
       this.peerConnection.close()
       this.peerConnection = null
     }
+
+    // Clear pending state
+    this.pendingOffer = null
+    this.pendingIceCandidates = []
+    this.userAcceptedCall = false
 
     // Clear video elements
     const localVideo = document.getElementById("local-video")
