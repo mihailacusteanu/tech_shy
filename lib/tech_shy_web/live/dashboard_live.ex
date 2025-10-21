@@ -783,7 +783,7 @@ defmodule TechShyWeb.DashboardLive do
                             <% else %>
                               <div class="mt-2">
                                 <img
-                                  src={message.display_url || message.content}
+                                  src={message.content}
                                   alt="Message image"
                                   class="max-w-xs rounded-lg border border-gray-200"
                                 />
