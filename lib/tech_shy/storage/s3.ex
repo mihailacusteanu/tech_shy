@@ -40,23 +40,20 @@ defmodule TechShy.Storage.S3 do
 
   @impl true
   def get(key) do
-    # For public files, just return the URL
-    # For private files, generate a presigned URL
     bucket = get_bucket()
     
     # Extract filename from key (handles both "/uploads/file.jpg" and full URLs)
     filename = extract_filename(key)
 
-    if get_config(:public_read, true) do
-      {:ok, build_url(bucket, filename)}
-    else
-      # Generate presigned URL (expires in 1 hour)
-      config = ExAws.Config.new(:s3)
-      
-      case ExAws.S3.presigned_url(config, :get, bucket, filename, expires_in: 3600) do
-        {:ok, url} -> {:ok, url}
-        error -> error
-      end
+    # Always use presigned URLs for Tigris (they don't support public ACLs the same way)
+    # Presigned URLs expire in 7 days (604800 seconds)
+    config = ExAws.Config.new(:s3)
+    
+    case ExAws.S3.presigned_url(config, :get, bucket, filename, expires_in: 604_800) do
+      {:ok, url} -> {:ok, url}
+      error -> 
+        Logger.error("Failed to generate presigned URL: #{inspect(error)}")
+        error
     end
   end
 
@@ -80,10 +77,6 @@ defmodule TechShy.Storage.S3 do
 
   defp get_bucket do
     Application.get_env(:tech_shy, :storage)[:bucket] || raise "S3 bucket not configured"
-  end
-
-  defp get_config(key, default) do
-    Application.get_env(:tech_shy, :storage)[key] || default
   end
 
   defp extract_filename(key) do

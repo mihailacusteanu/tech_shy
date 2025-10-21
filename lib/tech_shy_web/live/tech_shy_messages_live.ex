@@ -383,7 +383,7 @@ defmodule TechShyWeb.TechShyMessagesLive do
                 <img
                   phx-hook="CacheImage"
                   id={"cached-image-#{@current_message.id}"}
-                  data-url={@current_message.content}
+                  data-url={get_image_url(@current_message.content)}
                   alt="Message image"
                   class="max-w-full max-h-full object-contain rounded-lg shadow-lg"
                 />
@@ -673,6 +673,14 @@ defmodule TechShyWeb.TechShyMessagesLive do
   defp get_current_chunk(text, chunk_index, chunk_size) do
     chunks = chunk_text(text, chunk_size)
     Enum.at(chunks, chunk_index) || text
+  end
+
+  # Get image URL - generates presigned URL for S3 images
+  defp get_image_url(url) do
+    case TechShy.Storage.get(url) do
+      {:ok, presigned_url} -> presigned_url
+      {:error, _} -> url  # Fallback to original URL
+    end
   end
 
   # Check if we're at the last chunk of the last message
