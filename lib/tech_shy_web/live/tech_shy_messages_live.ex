@@ -186,6 +186,11 @@ defmodule TechShyWeb.TechShyMessagesLive do
   end
 
   @impl true
+  def handle_event("call_disconnected", _params, socket) do
+    {:noreply, assign(socket, call_state: :idle, incoming_call: false)}
+  end
+
+  @impl true
   def handle_info(%{type: :new_message, message: message}, socket) do
     messages = socket.assigns.messages ++ [message]
     new_index = length(messages) - 1  # Move to the new message

@@ -260,6 +260,11 @@ defmodule TechShyWeb.DashboardLive do
   end
 
   @impl true
+  def handle_event("call_disconnected", _params, socket) do
+    {:noreply, assign(socket, call_state: :idle, incoming_call: false)}
+  end
+
+  @impl true
   def handle_event("accept_call", _params, socket) do
     # Set call_state to :calling immediately so video elements appear in DOM
     # This is critical for mobile audio unlock - video elements must exist!
