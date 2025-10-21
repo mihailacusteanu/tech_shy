@@ -1,0 +1,102 @@
+## This file is a PO Template file.
+##
+## `msgid`s here are often extracted from source code.
+## Add new translations manually only if they're dynamic
+## translations that can't be statically extracted.
+##
+## Run `mix gettext.extract` to bring this file up to
+## date. Leave `msgstr`s empty as changing them here has no
+## effect: edit them in PO (`.po`) files instead.
+##
+## Romanian translations for TechShy device interface
+msgid ""
+msgstr ""
+"Language: ro\n"
+
+## Pairing Screen
+msgid "device_pairing"
+msgstr "Asociere Dispozitiv"
+
+msgid "pairing_code"
+msgstr "Cod de Asociere"
+
+msgid "pairing_instructions"
+msgstr "Introduceți acest cod în panoul de administrare pentru a asocia acest dispozitiv"
+
+msgid "waiting_for_pairing"
+msgstr "Se așteaptă asocierea..."
+
+msgid "paired_successfully"
+msgstr "Asociat cu succes!"
+
+## Messages Tab
+msgid "tab_messages"
+msgstr "Mesaje"
+
+msgid "tab_video_call"
+msgstr "Apel Video"
+
+msgid "button_previous"
+msgstr "Anterior"
+
+msgid "button_next"
+msgstr "Următor"
+
+msgid "no_messages_yet"
+msgstr "Niciun mesaj încă"
+
+msgid "message_counter"
+msgstr "Mesajul %{current} din %{total}"
+
+## Video Call Tab
+msgid "button_call_family"
+msgstr "Sună Familia"
+
+msgid "call_status_idle"
+msgstr "Inactiv"
+
+msgid "call_status_calling"
+msgstr "Se apelează..."
+
+msgid "call_status_ringing"
+msgstr "Sună..."
+
+msgid "call_status_connected"
+msgstr "Conectat"
+
+msgid "call_status_ended"
+msgstr "Apel încheiat"
+
+msgid "incoming_call"
+msgstr "Apel Primit"
+
+msgid "button_accept"
+msgstr "Acceptă"
+
+msgid "button_reject"
+msgstr "Respinge"
+
+msgid "button_end_call"
+msgstr "Închide Apelul"
+
+msgid "button_mute"
+msgstr "Mut"
+
+msgid "button_unmute"
+msgstr "Activează Sunet"
+
+## Relative Time
+msgid "time_just_now"
+msgstr "chiar acum"
+
+msgid "time_minutes_ago"
+msgstr "acum %{count} minute"
+
+msgid "time_hours_ago"
+msgstr "acum %{count} ore"
+
+msgid "time_yesterday"
+msgstr "ieri"
+
+msgid "time_days_ago"
+msgstr "acum %{count} zile"

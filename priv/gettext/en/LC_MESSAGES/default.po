@@ -1,0 +1,102 @@
+## This file is a PO Template file.
+##
+## `msgid`s here are often extracted from source code.
+## Add new translations manually only if they're dynamic
+## translations that can't be statically extracted.
+##
+## Run `mix gettext.extract` to bring this file up to
+## date. Leave `msgstr`s empty as changing them here has no
+## effect: edit them in PO (`.po`) files instead.
+##
+## English translations for TechShy device interface
+msgid ""
+msgstr ""
+"Language: en\n"
+
+## Pairing Screen
+msgid "device_pairing"
+msgstr "Device Pairing"
+
+msgid "pairing_code"
+msgstr "Pairing Code"
+
+msgid "pairing_instructions"
+msgstr "Enter this code on the admin dashboard to pair this device"
+
+msgid "waiting_for_pairing"
+msgstr "Waiting for pairing..."
+
+msgid "paired_successfully"
+msgstr "Paired successfully!"
+
+## Messages Tab
+msgid "tab_messages"
+msgstr "Messages"
+
+msgid "tab_video_call"
+msgstr "Video Call"
+
+msgid "button_previous"
+msgstr "Previous"
+
+msgid "button_next"
+msgstr "Next"
+
+msgid "no_messages_yet"
+msgstr "No messages yet"
+
+msgid "message_counter"
+msgstr "Message %{current} of %{total}"
+
+## Video Call Tab
+msgid "button_call_family"
+msgstr "Call Family"
+
+msgid "call_status_idle"
+msgstr "Idle"
+
+msgid "call_status_calling"
+msgstr "Calling..."
+
+msgid "call_status_ringing"
+msgstr "Ringing..."
+
+msgid "call_status_connected"
+msgstr "Connected"
+
+msgid "call_status_ended"
+msgstr "Call ended"
+
+msgid "incoming_call"
+msgstr "Incoming Call"
+
+msgid "button_accept"
+msgstr "Accept"
+
+msgid "button_reject"
+msgstr "Reject"
+
+msgid "button_end_call"
+msgstr "End Call"
+
+msgid "button_mute"
+msgstr "Mute"
+
+msgid "button_unmute"
+msgstr "Unmute"
+
+## Relative Time
+msgid "time_just_now"
+msgstr "just now"
+
+msgid "time_minutes_ago"
+msgstr "%{count} minutes ago"
+
+msgid "time_hours_ago"
+msgstr "%{count} hours ago"
+
+msgid "time_yesterday"
+msgstr "yesterday"
+
+msgid "time_days_ago"
+msgstr "%{count} days ago"
