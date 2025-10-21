@@ -42,79 +42,129 @@ defmodule TechShyWeb.VideoCallChannel do
 
   # Handle call initiation from admin
   def handle_in("call_initiated", _payload, socket) do
-    broadcast_from!(socket, "call_initiated", %{})
+    case check_rate_limit(socket) do
+      :ok ->
+        broadcast_from!(socket, "call_initiated", %{})
 
-    # Also broadcast via PubSub so LiveView can update
-    Phoenix.PubSub.broadcast(
-      TechShy.PubSub,
-      "device:#{socket.assigns.device_id}",
-      {:incoming_call, %{}}
-    )
+        # Also broadcast via PubSub so LiveView can update
+        Phoenix.PubSub.broadcast(
+          TechShy.PubSub,
+          "device:#{socket.assigns.device_id}",
+          {:incoming_call, %{}}
+        )
 
-    {:noreply, socket}
+        {:noreply, socket}
+
+      {:error, :rate_limited} ->
+        {:reply, {:error, %{reason: "rate_limited"}}, socket}
+    end
   end
 
   # Handle call acceptance from tablet
   def handle_in("call_accepted", _payload, socket) do
-    broadcast_from!(socket, "call_accepted", %{})
+    case check_rate_limit(socket) do
+      :ok ->
+        broadcast_from!(socket, "call_accepted", %{})
 
-    # Broadcast via PubSub
-    Phoenix.PubSub.broadcast(
-      TechShy.PubSub,
-      "device:#{socket.assigns.device_id}",
-      {:call_accepted, %{}}
-    )
+        # Broadcast via PubSub
+        Phoenix.PubSub.broadcast(
+          TechShy.PubSub,
+          "device:#{socket.assigns.device_id}",
+          {:call_accepted, %{}}
+        )
 
-    {:noreply, socket}
+        {:noreply, socket}
+
+      {:error, :rate_limited} ->
+        {:reply, {:error, %{reason: "rate_limited"}}, socket}
+    end
   end
 
   # Handle call rejection from tablet
   def handle_in("call_rejected", _payload, socket) do
-    broadcast_from!(socket, "call_rejected", %{})
+    case check_rate_limit(socket) do
+      :ok ->
+        broadcast_from!(socket, "call_rejected", %{})
 
-    # Broadcast via PubSub
-    Phoenix.PubSub.broadcast(
-      TechShy.PubSub,
-      "device:#{socket.assigns.device_id}",
-      {:call_rejected, %{}}
-    )
+        # Broadcast via PubSub
+        Phoenix.PubSub.broadcast(
+          TechShy.PubSub,
+          "device:#{socket.assigns.device_id}",
+          {:call_rejected, %{}}
+        )
 
-    {:noreply, socket}
+        {:noreply, socket}
+
+      {:error, :rate_limited} ->
+        {:reply, {:error, %{reason: "rate_limited"}}, socket}
+    end
   end
 
   # Handle call termination from either side
   def handle_in("call_ended", _payload, socket) do
-    broadcast!(socket, "call_ended", %{})
+    case check_rate_limit(socket) do
+      :ok ->
+        broadcast!(socket, "call_ended", %{})
 
-    # Broadcast via PubSub
-    Phoenix.PubSub.broadcast(
-      TechShy.PubSub,
-      "device:#{socket.assigns.device_id}",
-      {:call_ended, %{}}
-    )
+        # Broadcast via PubSub
+        Phoenix.PubSub.broadcast(
+          TechShy.PubSub,
+          "device:#{socket.assigns.device_id}",
+          {:call_ended, %{}}
+        )
 
-    {:noreply, socket}
+        {:noreply, socket}
+
+      {:error, :rate_limited} ->
+        {:reply, {:error, %{reason: "rate_limited"}}, socket}
+    end
   end
 
   # Handle WebRTC offer from admin
   def handle_in("webrtc_offer", %{"offer" => offer}, socket) do
-    broadcast_from!(socket, "webrtc_offer", %{offer: offer})
-    {:noreply, socket}
+    case check_rate_limit(socket) do
+      :ok ->
+        broadcast_from!(socket, "webrtc_offer", %{offer: offer})
+        {:noreply, socket}
+
+      {:error, :rate_limited} ->
+        {:reply, {:error, %{reason: "rate_limited"}}, socket}
+    end
   end
 
   # Handle WebRTC answer from tablet
   def handle_in("webrtc_answer", %{"answer" => answer}, socket) do
-    broadcast_from!(socket, "webrtc_answer", %{answer: answer})
-    {:noreply, socket}
+    case check_rate_limit(socket) do
+      :ok ->
+        broadcast_from!(socket, "webrtc_answer", %{answer: answer})
+        {:noreply, socket}
+
+      {:error, :rate_limited} ->
+        {:reply, {:error, %{reason: "rate_limited"}}, socket}
+    end
   end
 
   # Handle ICE candidate exchange
   def handle_in("ice_candidate", %{"candidate" => candidate}, socket) do
-    broadcast_from!(socket, "ice_candidate", %{candidate: candidate})
-    {:noreply, socket}
+    case check_rate_limit(socket) do
+      :ok ->
+        broadcast_from!(socket, "ice_candidate", %{candidate: candidate})
+        {:noreply, socket}
+
+      {:error, :rate_limited} ->
+        {:reply, {:error, %{reason: "rate_limited"}}, socket}
+    end
   end
 
   # Private helper functions
+
+  defp check_rate_limit(socket) do
+    # Create a unique key per device channel
+    key = "video_call:#{socket.assigns.device_id}"
+
+    # 100 messages per minute (default from RateLimiter)
+    TechShyWeb.Channels.RateLimiter.check_rate(key)
+  end
 
   defp parse_device_id(device_id_str) do
     case Integer.parse(device_id_str) do

@@ -465,11 +465,28 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
 ### **Phase 4 — Security & Reliability Hardening**
 
 #### **4.1 — Critical Security & Stability Fixes**
-- [ ] **WebRTC Channel Rate Limiting**
-  - Add rate limiting on VideoCallChannel signaling messages
-  - Prevent DoS attacks via ICE candidate/offer flooding
-  - Use Phoenix rate limiting or implement custom throttling
-  - Recommended: 100 messages per minute per channel
+- [x] **WebRTC Channel Rate Limiting** ✅
+  - ✅ Created ETS-based RateLimiter GenServer
+  - ✅ Sliding window approach with configurable limits
+  - ✅ Default: 100 messages per minute per channel
+  - ✅ Added to application supervision tree
+  - ✅ Rate limiting applied to all VideoCallChannel signaling messages:
+    - `call_initiated`: Admin starts call
+    - `call_accepted`: Tablet accepts call
+    - `call_rejected`: Tablet rejects call
+    - `call_ended`: Either side ends call
+    - `webrtc_offer`: WebRTC offer with SDP
+    - `webrtc_answer`: WebRTC answer with SDP
+    - `ice_candidate`: ICE candidate exchange
+  - ✅ Returns `{:error, %{reason: "rate_limited"}}` when limit exceeded
+  - ✅ Automatic cleanup of old entries every 5 minutes
+  - ✅ Graceful error handling (fail-open on rate limiter errors)
+  - ✅ Per-device channel rate limiting (unique key per device)
+  - ✅ Implementation:
+    - `lib/tech_shy_web/channels/rate_limiter.ex`: RateLimiter module
+    - `lib/tech_shy/application.ex`: Added to supervision tree
+    - `lib/tech_shy_web/channels/video_call_channel.ex`: Applied to all handle_in functions
+  - ✅ All 166 tests passing
 
 - [x] **Fix Socket Resource Leak in VideoCall Hook** ✅
   - ✅ Added `this.socket` property to track socket instance

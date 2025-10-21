@@ -12,6 +12,8 @@ defmodule TechShy.Application do
       TechShy.Repo,
       {DNSCluster, query: Application.get_env(:tech_shy, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: TechShy.PubSub},
+      # Start rate limiter for WebRTC channels
+      TechShyWeb.Channels.RateLimiter,
       # Start a worker by calling: TechShy.Worker.start_link(arg)
       # {TechShy.Worker, arg},
       # Start to serve requests, typically the last entry
