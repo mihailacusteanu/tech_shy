@@ -253,4 +253,41 @@ defmodule TechShy.Devices do
       Logger.error("Failed to get device by UUID #{uuid}: #{inspect(error)}")
       nil
   end
+
+  @doc """
+  Updates the language setting for a device.
+
+  Broadcasts a language change event via PubSub so the device can update in real-time.
+
+  ## Examples
+
+      iex> update_language(device, "ro")
+      {:ok, %Device{}}
+
+      iex> update_language(device, "invalid")
+      {:error, %Ecto.Changeset{}}
+
+  """
+  def update_language(%Device{} = device, language) when is_binary(language) do
+    case device
+         |> Device.update_language_changeset(language)
+         |> Repo.update() do
+      {:ok, updated_device} = result ->
+        # Broadcast language change event so the device can update in real-time
+        Phoenix.PubSub.broadcast(
+          TechShy.PubSub,
+          "device:#{device.id}",
+          %{type: :language_changed, device: updated_device, language: language}
+        )
+
+        result
+
+      error ->
+        error
+    end
+  rescue
+    error ->
+      Logger.error("Failed to update language for device #{device.id}: #{inspect(error)}")
+      {:error, :database_error}
+  end
 end

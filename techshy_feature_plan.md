@@ -639,6 +639,135 @@ Built using **Elixir + Phoenix LiveView** with **PostgreSQL** database, with **F
 
 ---
 
+### **Phase 4.5 — Device Language Support (Romanian + English)**
+
+This phase adds internationalization support specifically for the tech shy device interface, allowing elderly users to use the device in their preferred language. Language settings are managed by the admin from the dashboard.
+
+- [ ] **Backend Infrastructure for Language Support**
+  - Add `language` field to `devices` table (string, default: "en")
+  - Supported values: "en" (English), "ro" (Romanian)
+  - Migration: `add :language, :string, default: "en"`
+  - Update Device schema with language field
+  - Update Device changeset to accept language parameter
+  - Add `Devices.update_language(device, language)` context function
+  - Validate language is one of supported values ("en" or "ro")
+
+- [ ] **Admin Dashboard - Language Selection UI**
+  - Add language dropdown to device pairing form
+  - Language selection options: English, Romanian (Română)
+  - Add language selector to device list/settings
+  - Allow changing language for already-paired devices
+  - Show current language setting for each device
+  - Persist language selection to database
+  - Real-time update: broadcast language change to device via PubSub
+
+- [ ] **Device - Gettext Integration**
+  - Add Gettext to dependencies (`{:gettext, "~> 0.24"}`)
+  - Configure Gettext with default locale "en"
+  - Create Gettext backend: `lib/tech_shy_web/gettext.ex`
+  - Set up locale directories:
+    - `priv/gettext/en/LC_MESSAGES/default.po` (English)
+    - `priv/gettext/ro/LC_MESSAGES/default.po` (Romanian)
+  - Create translation helper module for device views
+  - Implement locale switching based on device.language
+
+- [ ] **Device - TechShyLive Translations (Pairing Screen)**
+  - Page title: "Device Pairing" / "Asociere Dispozitiv"
+  - Pairing code label: "Pairing Code" / "Cod de Asociere"
+  - Instructions: "Enter this code on the admin dashboard to pair this device" /
+    "Introduceți acest cod în panoul de administrare pentru a asocia acest dispozitiv"
+  - Status messages:
+    - "Waiting for pairing..." / "Se așteaptă asocierea..."
+    - "Paired successfully!" / "Asociat cu succes!"
+  - Extract all hardcoded strings to Gettext
+
+- [ ] **Device - TechShyMessagesLive Translations (Messages Tab)**
+  - Tab labels:
+    - "Messages" / "Mesaje"
+    - "Video Call" / "Apel Video"
+  - Navigation buttons:
+    - "Previous" / "Anterior"
+    - "Next" / "Următor"
+  - Empty state: "No messages yet" / "Niciun mesaj încă"
+  - Message counter: "Message %{current} of %{total}" / "Mesajul %{current} din %{total}"
+  - Extract all hardcoded strings to Gettext
+
+- [ ] **Device - Video Call Tab Translations**
+  - Call button: "Call Family" / "Sună Familia"
+  - Call status messages:
+    - "Idle" / "Inactiv"
+    - "Calling..." / "Se apelează..."
+    - "Ringing..." / "Sună..."
+    - "Connected" / "Conectat"
+    - "Call ended" / "Apel încheiat"
+  - Incoming call overlay:
+    - "Incoming Call" / "Apel Primit"
+    - "Accept" / "Acceptă"
+    - "Reject" / "Respinge"
+  - Call controls:
+    - "End Call" / "Închide Apelul"
+    - "Mute" / "Mut"
+    - "Unmute" / "Activează Sunet"
+  - Extract all hardcoded strings to Gettext
+
+- [ ] **Regional Date/Time Formatting**
+  - Implement locale-aware date formatting helper
+  - English format: "January 15, 2025 at 3:45 PM"
+  - Romanian format: "15 ianuarie 2025 la 15:45"
+  - Use Timex or Cldr for locale-specific formatting
+  - Apply to message timestamps
+  - Apply to "last seen" timestamps
+  - Handle relative time formatting:
+    - "just now" / "chiar acum"
+    - "5 minutes ago" / "acum 5 minute"
+    - "2 hours ago" / "acum 2 ore"
+    - "yesterday" / "ieri"
+
+- [ ] **Locale Persistence and Loading**
+  - Load device language on TechShyLive mount
+  - Store locale in socket assigns: `assign(socket, :locale, device.language)`
+  - Pass locale to all child components
+  - Set Gettext locale per-request: `Gettext.put_locale(TechShyWeb.Gettext, locale)`
+  - Handle missing translations gracefully (fallback to English)
+
+- [ ] **PubSub Language Updates**
+  - When admin changes device language, broadcast event
+  - Device receives language change event
+  - Update socket locale assign
+  - Re-render UI with new language
+  - No page reload required (LiveView handles update)
+
+- [ ] **Translation Files Management**
+  - Create complete English translations (`en/LC_MESSAGES/default.po`)
+  - Create complete Romanian translations (`ro/LC_MESSAGES/default.po`)
+  - Include all UI strings from:
+    - Pairing screen
+    - Messages tab
+    - Video call tab
+    - All buttons and labels
+    - All status messages
+    - All error messages
+  - Use meaningful message IDs (keys)
+  - Add translator comments for context
+
+- [ ] **Testing**
+  - Test device pairing with language selection
+  - Test language switching from admin dashboard
+  - Test all UI elements in both English and Romanian
+  - Test date formatting in both locales
+  - Test real-time language updates via PubSub
+  - Verify translations are accurate and natural
+  - Test missing translation fallback behavior
+  - All existing tests should pass
+
+- [ ] **Documentation**
+  - Document supported languages in README
+  - Add instructions for adding new languages
+  - Document translation file structure
+  - Add examples of using Gettext in views
+
+---
+
 ### **Phase 5 — Monitoring & Observability**
 - [ ] **Telemetry Integration**
   - Track call success/failure rates

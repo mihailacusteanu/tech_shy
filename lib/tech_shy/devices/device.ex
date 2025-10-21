@@ -10,17 +10,25 @@ defmodule TechShy.Devices.Device do
 
   alias TechShy.Accounts.User
 
+  @supported_languages ["en", "ro"]
+
   schema "devices" do
     field :uuid, :string
     field :pairing_code, :string
     field :name, :string
     field :paired_at, :utc_datetime
     field :last_seen_at, :utc_datetime
+    field :language, :string, default: "en"
 
     belongs_to :user, User
 
     timestamps(type: :utc_datetime)
   end
+
+  @doc """
+  Returns the list of supported language codes.
+  """
+  def supported_languages, do: @supported_languages
 
   @doc """
   Changeset for creating a new device.
@@ -55,5 +63,19 @@ defmodule TechShy.Devices.Device do
     device
     |> change()
     |> put_change(:last_seen_at, DateTime.utc_now() |> DateTime.truncate(:second))
+  end
+
+  @doc """
+  Changeset for updating device language.
+  Validates that the language is one of the supported languages.
+  """
+  def update_language_changeset(device, language) do
+    device
+    |> change()
+    |> put_change(:language, language)
+    |> validate_required([:language])
+    |> validate_inclusion(:language, @supported_languages,
+      message: "must be one of: #{Enum.join(@supported_languages, ", ")}"
+    )
   end
 end

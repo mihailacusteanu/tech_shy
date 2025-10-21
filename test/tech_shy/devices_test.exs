@@ -156,4 +156,55 @@ defmodule TechShy.DevicesTest do
       assert length(unique_codes) >= 8
     end
   end
+
+  describe "update_language/2" do
+    setup do
+      uuid = Ecto.UUID.generate()
+      {:ok, device} = Devices.register_pending_device(uuid)
+      {:ok, device: device}
+    end
+
+    test "updates device language to Romanian", %{device: device} do
+      assert device.language == "en"
+      assert {:ok, updated_device} = Devices.update_language(device, "ro")
+      assert updated_device.language == "ro"
+    end
+
+    test "updates device language to English", %{device: device} do
+      # First set to Romanian
+      {:ok, device} = Devices.update_language(device, "ro")
+      assert device.language == "ro"
+
+      # Then back to English
+      assert {:ok, updated_device} = Devices.update_language(device, "en")
+      assert updated_device.language == "en"
+    end
+
+    test "returns error for invalid language", %{device: device} do
+      assert {:error, changeset} = Devices.update_language(device, "invalid")
+      assert "must be one of: en, ro" in errors_on(changeset).language
+    end
+
+    test "returns error for empty language", %{device: device} do
+      assert {:error, changeset} = Devices.update_language(device, "")
+      assert "can't be blank" in errors_on(changeset).language
+    end
+
+    test "broadcasts language change event via PubSub", %{device: device} do
+      Phoenix.PubSub.subscribe(TechShy.PubSub, "device:#{device.id}")
+
+      {:ok, updated_device} = Devices.update_language(device, "ro")
+
+      assert_receive %{type: :language_changed, device: ^updated_device, language: "ro"}
+    end
+  end
+
+  describe "Device.supported_languages/0" do
+    test "returns list of supported languages" do
+      languages = Device.supported_languages()
+      assert "en" in languages
+      assert "ro" in languages
+      assert length(languages) == 2
+    end
+  end
 end
